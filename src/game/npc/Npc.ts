@@ -315,6 +315,21 @@ export class Npc {
     this.spot = { ...spot }; this.approach.copy(this.standBy(this.spot)); this.nextAct = act; this.reroute();
   }
 
+  // ---------------------------------------------------------------- somebody knocks
+  /** at their own door, for a caller: whoever opened moves them (village/VillageLife.ts) */
+  private door = false;
+  /** Out of the room to the door (feet at `to`); with null, back to whatever the hour has them do. */
+  answerDoor(to: { x: number; y: number; z: number; yaw: number } | null, hour = 0): void {
+    this.door = !!to;
+    if (!to) { this.warp(hour); return; }
+    this.pos.set(to.x, to.y, to.z); this.yaw = to.yaw; this.approach.copy(this.pos);
+    this.mode = 'stay'; this.route = null; this.lap = null; this.pace = 0; this.hidden = false; this.actId = 'stand'; this.step = 0; this.stepFor = 0;
+  }
+  /** The place whose four walls they are behind now, by its name; '' when they are out. */
+  get inAt(): string { const at = this.placeNow; return this.hidden && this.mode === 'stay' && this.act.inside && !this.refuge && !this.guest ? at : ''; }
+  /** The name of the place this hour of their day belongs to. */
+  get placeNow(): string { const at = this.day[this.stop]?.at; return typeof at === 'string' ? at : ''; }
+
   private leaveFor(i: number): void { this.stop = i; this.go(this.spotOf(i), this.day[i].do); }
   private go(to: Spot, act: ActId): void {
     const from = this.approach.clone();
@@ -432,7 +447,7 @@ export class Npc {
       if ((this.def.post && !this.employed) || (typeof at === 'string' && !this.spots.has(at))) return;       // the building is not there yet
       this.warp(f.hour);
     }
-    if (this.talking || this.cue) { this.pace = 0; return; }
+    if (this.talking || this.cue || this.door) { this.pace = 0; return; }
     if (this.answering(dt, f)) return;
     if (this.asked && (this.mode === 'stay' || this.mode === 'walk')) this.answerCall(f.hour);
     if (this.round) this.onRound(dt);

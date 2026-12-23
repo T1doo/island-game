@@ -743,6 +743,7 @@ export class Game {
         whisper: (who, line, at) => { this.npcs?.voices.say(who, line, at, 0.8, 0.5); },
         tea: { hill: this.tea, card: this.pick, puffs: () => this.sail.puffs },
         pottery: { puffs: () => this.sail.puffs, persist: !params.has('fresh') },
+        village: { puffs: () => this.sail.puffs, people: () => this.npcs, sound: (name) => this.villas.onSound(name) },
       }, this.landmarks.spots, this.north, this.beaches.spots, this.strand);
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
@@ -759,7 +760,8 @@ export class Game {
       this.touch.addButton({ id: 'second', label: () => (this.roast.busy ? '取下来' : this.play.tea.canTake ? '起锅' : '放生'), code: 'KeyR', show: () => this.roast.canTake || this.play.tea.canTake || (this.play.fishing.canChoose && !this.pantry.full) });
       this.echo = new Echo(this.cave, this.player, this.play.synth, { get: (k) => this.play.store.get(k), add: (k) => { this.play.store.add(k); }, hush: (depth, hold) => this.audio.engine.duck(depth, hold) });
       this.play.piano.attach(this.villas, this.interact);
-      this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); }, (v) => this.play.pottery.furnish(v));
+      this.villas.dressers.push(async (v) => { this.play.tea.furnish(v); }, (v) => this.play.pottery.furnish(v), (v) => this.play.village.furnish(v));
+      this.villas.knock = (v, d, pl) => this.play.village.knock(v, d, pl);
       this.villas.elsewhere.add('坐到拉坯机前');
       this.play.guqin.attach(this.villas, this.interact);
       this.play.music.warmer = (o) => this.warm(o);
@@ -1534,7 +1536,7 @@ export class Game {
     const friend = this.sea.friend?.close ?? 0;
     if (friend > 0) this.rig.boom = 1 - friend * Math.max(0, 1 - 2.9 / this.rig.dist) * 0.9;
     if (this.play.beach.close > 0) this.rig.boom = 1 - this.play.beach.close * Math.max(0, 1 - 1.35 / this.rig.dist);
-    const craft = Math.max(this.play.tea.close, this.play.pottery.close);
+    const craft = Math.max(this.play.tea.close, this.play.pottery.close, this.play.village.close);
     if (craft > 0) this.rig.boom = 1 - craft * Math.max(0, 1 - 2.7 / this.rig.dist);
     const atDice = this.sail.ship.dice.close;
     if (atDice > 0.01) this.rig.boom = 1 - atDice * Math.max(0, 1 - 1.25 / this.rig.dist);

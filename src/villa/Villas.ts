@@ -322,7 +322,11 @@ export class Villas {
     return { text, at: null, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
   }
 
+  /** What one can do at a shut door before opening it: to knock (game/village). */
+  knock: (v: Villa, d: Door, player: PlayerLike) => VillaOffer | null = () => null;
   private doorOffer(v: Villa, d: Door, player: PlayerLike): VillaOffer {
+    const first = d.open ? null : this.knock(v, d, player);
+    if (first) return first;
     const slide = d.data.type === 'slide';
     // the two leaves of a double door go together
     const twins = slide ? [] : v.doors.filter((o) => o !== d && o.data.type === 'swing' && o.data.label === d.data.label && o.data.y === d.data.y && Math.hypot(o.data.at[0] - d.data.at[0], o.data.at[1] - d.data.at[1]) < 1.8);

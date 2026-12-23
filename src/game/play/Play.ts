@@ -70,6 +70,7 @@ import { FarLamp } from './FarLamp';
 import { TeaRoom } from './TeaRoom';
 import type { TeaHost } from '../tea/common';
 import { TeaCraft } from '../tea/TeaCraft';
+import { VillageLife, type VillageHost } from '../village/VillageLife';
 import { PotteryCraft, type PotteryHost } from '../pottery/PotteryCraft';
 import { Lighthouse } from './Lighthouse';
 import { Sights } from './Sights';
@@ -101,6 +102,8 @@ export interface PlayHost {
   tea: TeaHost;
   /** what the work in the pottery needs besides */
   pottery: PotteryHost;
+  /** what 半山村 needs besides */
+  village: VillageHost;
   /** the shore of basalt columns */
   basalt: BasaltCoast;
   /** seen through the player's own eyes? */
@@ -163,6 +166,7 @@ export class Play {
   readonly tea: TeaCraft;
   /** clay, glaze and the dragon kiln of 溪山窑 */
   readonly pottery: PotteryCraft;
+  readonly village: VillageLife;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
   get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open || this.observatory.open; }
@@ -237,7 +241,7 @@ export class Play {
     this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
-    this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery));
+    this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery), this.village = new VillageLife(ctx, host.village));
     if (this.lighthouse) {
       const far = new FarLamp(ctx, spots.lighthouse!);
       this.lighthouse.onHorn = () => far.heard();

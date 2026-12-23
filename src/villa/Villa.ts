@@ -266,6 +266,19 @@ export class Villa {
   /** Puts something of the game's own into the furnished interior (shown and hidden with it). */
   add(...objects: THREE.Object3D[]): void { this.interior.add(...objects); }
 
+  /** One piece of a kit by itself, for things that move: drawn with the materials of the furniture round it, so nothing new is compiled. */
+  piece(kit: Kit, name: string): THREE.Group {
+    const g = new THREE.Group(), by = new Map<string, Parameters<typeof weld>[0]>(), one = new THREE.Matrix4();
+    for (const part of kit.get(name) ?? []) {
+      const mix = this.site.welded ? this.lib.weld(part.material, 'kit') : this.lib.mix(part.material), key = mix?.name ?? part.material;
+      if (!by.has(key)) by.set(key, []);
+      by.get(key)!.push({ geometry: part.geometry, matrix: one, finish: mix });
+    }
+    for (const [key, list] of by) { const m = new THREE.Mesh(weld(list, key.includes('~')), this.material(key, 'kit')); m.castShadow = m.receiveShadow = true; g.add(m); }
+    if (!g.children.length) console.warn('villa kit: missing', name);
+    return g;
+  }
+
   /** One of the villa materials, lit by this building's lamps: 'probe' for plain meshes, 'kit' for ones with vertex colours. */
   /** What a material is made of, for joining small parts into one mesh (game/parlour). */
   spec(name: string): { color: number[]; rough: number; metal?: number; tex?: string; alpha?: number } | undefined { return this.lib.specs[name]; }
