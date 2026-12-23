@@ -55,6 +55,7 @@ const FRESH_FRAG = /* glsl */ `
   uniform sampler2D tNormal;
   uniform sampler2D tFoam;
   uniform sampler2D tNoise;
+  uniform sampler2D tCaustics;
   uniform float uFlow;
   uniform vec4 uLand;      // where a fall comes down on this water: x, z, half its width, how far it churns (0: nothing falls here)
   uniform vec4 uCut;       // x0, z0, x1, z1: left out, drawn by another sheet
@@ -80,6 +81,10 @@ const FRESH_FRAG = /* glsl */ `
     #else
       float level_; float gap = groundGap(vWPos, level_);
       float depth = max(gap, 0.0) / max(level_, 0.25);
+      #ifdef SAND
+        // (the edge licks in and out over the grains instead of following the facets of the ground)
+        depth = max(0.0, depth + (texture2D(tNoise, vWPos.xz * 0.23).g - 0.5) * 0.07 + sin(uTime * 1.3 + vFlow.x * 2.1) * 0.004);
+      #endif
     #endif
     float t = uTime * uFlow;
     vec2 P = vec2(vAcross.x, vFlow.x - t);
@@ -91,6 +96,10 @@ const FRESH_FRAG = /* glsl */ `
     vec2 n3 = texture2D(tNormal, vWPos.xz * 0.21 + uTime * vec2(0.017, 0.011)).xy * 2.0 - 1.0;
     float F = clamp(vFlow.y, 0.0, 1.0);
     vec2 nn = (n1 + n2 * 0.7) * (0.18 + 0.3 * F) + n3 * 0.06;
+    #ifdef SAND
+      vec2 n4 = texture2D(tNormal, P * vec2(1.9, 1.15) + vec2(0.0, t * 0.2)).xy * 2.0 - 1.0;
+      nn = nn * 1.5 + n4 * 0.3;
+    #endif
     vec3 N = normalize(Ng + B * nn.x + T * nn.y);
     vec3 radial = vec3(0.0); float reach = 0.0, away = 0.0;
     if (uLand.w > 0.0) {
@@ -122,6 +131,18 @@ const FRESH_FRAG = /* glsl */ `
     refl += uSunColor * (pow(max(dot(N, H), 0.0), 260.0) * 4.0 + pow(max(dot(N, H), 0.0), 40.0) * 0.12) * smoothstep(0.0, 0.1, uSunDir.y) * (1.0 - 0.8 * shade);
     vec3 col = mix(body, refl, clamp(fres * 0.85, 0.0, 1.0));
     float alpha = clamp(0.06 + a1 * 0.78 + a2 * 0.24 + fres * 0.6, 0.0, 0.96) * smoothstep(0.0, 0.1, depth);
+
+    #ifdef SAND
+      // a hand deep over pale sand under the open sky: one sees the ground, the ripples and the net of light they throw on it
+      vec2 cp = P * 0.42 + n1 * 0.035;
+      float net = pow(min(texture2D(tCaustics, cp).r, texture2D(tCaustics, cp * 1.31 + vec2(0.37, 0.11 * t)).r) * 1.5, 1.6) * smoothstep(0.0, 0.07, depth) * smoothstep(45.0, 10.0, dist) * (1.0 - 0.9 * shade) * smoothstep(0.0, 0.2, uSunDir.y);
+      float glint = pow(max(dot(N, H), 0.0), 420.0) * 1.6 * (1.0 - 0.85 * shade) * smoothstep(0.0, 0.1, uSunDir.y);
+      float mirror = clamp(fres * 1.1, 0.0, 0.85), tint = clamp(depth * 1.15, 0.0, 0.3);
+      vec3 open = vec3(0.2, 0.5, 0.42) * lightCol, sky = mix(skyGradient(R), env, 0.25 + 0.5 * shade);
+      alpha = clamp(tint + mirror + net * 0.2 + min(glint, 1.0) * 0.5, 0.0, 0.95);
+      col = (open * tint + sky * mirror + sprayLight(1.0) * vec3(1.0, 0.98, 0.86) * net * 0.2 + uSunColor * min(glint, 1.0) * 0.16) / max(tint + mirror + net * 0.2 + min(glint, 1.0) * 0.5, 0.01);
+      alpha *= smoothstep(0.0, 0.04, depth);
+    #endif
 
     // ---- white water: strands that the current draws out, closing up the more there is of it
     float s1 = texture2D(tNoise, P * vec2(0.42, 0.21)).g;
@@ -242,7 +263,7 @@ export class Waterworks {
     this.sheet(this.course(world.meta.river, 0.9, 1.2, 0.05, { from: 2.2, to: 5 }, 216), 10, this.material(1, { sea: 278 }), 8, rockFoam(world.river));
     this.sheet(this.over(this.course(world.meta.upper, 0.4, 0.7, 0.06, { from: 0, to: 0 }), big.rows), 10, this.material(1));
     this.sheet(this.over(this.course(brook, 0.4, 0.45, 0, { from: 0, to: 0 }), small.rows), 10, this.material(1));
-    this.sheet(this.course(springBrook(), 0.6, 0.35, 0, { from: 1.6, to: 5 }), 6, this.material(1));      // out of the hot springs to the sea
+    this.sheet(this.course(springBrook(), 0.5, 1.2, 0, { from: 1.6, to: 6 }), 12, this.material(1, { sand: true }));      // out of the hot springs to the sea
     {
       // the hollowed log beside them: a hand's breadth of water that falls into the tub
       const rows: Row[] = [], dx = Math.sin(SPOUT.yaw), dz = Math.cos(SPOUT.yaw);
@@ -283,13 +304,13 @@ export class Waterworks {
     this.splash(small.land, FALL, 160, 0.55);
   }
 
-  private material(speed: number, o: { land?: THREE.Vector4; cut?: THREE.Vector4; bed?: boolean; sea?: number; rock?: boolean } = {}): THREE.ShaderMaterial {
+  private material(speed: number, o: { land?: THREE.Vector4; cut?: THREE.Vector4; bed?: boolean; sea?: number; rock?: boolean; sand?: boolean } = {}): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
       uniforms: {
-        ...allUniforms(), tNormal: { value: this.tex.water_n }, tFoam: { value: this.tex.foam }, tNoise: { value: this.tex.noise }, uFlow: { value: speed },
+        ...allUniforms(), tNormal: { value: this.tex.water_n }, tFoam: { value: this.tex.foam }, tNoise: { value: this.tex.noise }, tCaustics: { value: this.tex.caustics }, uFlow: { value: speed },
         uLand: { value: o.land ?? new THREE.Vector4() }, uCut: { value: o.cut ?? new THREE.Vector4() }, uSea: { value: o.sea ?? 1e6 },
       },
-      defines: o.bed ? { BED: '' } : o.rock ? { ROCK: '' } : {},
+      defines: o.bed ? { BED: '' } : o.rock ? { ROCK: '' } : o.sand ? { SAND: '' } : {},
       vertexShader: FRESH_VERT, fragmentShader: FRESH_FRAG, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
     });
   }
