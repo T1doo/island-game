@@ -154,10 +154,14 @@ export class Character {
 
   /** Hats come off to lie down: a brim would go through the pillow. */
   private bare = false; private flat = false;
-  private worn(look: Look): Look { return this.bare ? { ...look, hat: 'none', covered: look.covered || this.flat } : look; }
+  /** `covered` with `pinned` comes from a hat out of a chest and goes with it; `covered` alone is a scarf, which stays on. */
+  private worn(look: Look): Look {
+    if (!this.bare) return look;
+    return { ...look, hat: 'none', covered: this.flat || (look.covered && !look.pinned), pinned: look.pinned && this.flat };
+  }
   private setBare(on: boolean): void {
     this.bare = on;
-    if (this.look.hat !== 'none') void this.avatar!.applyLook(this.worn(this.look));
+    if (this.look.hat !== 'none' || this.look.pinned) void this.avatar!.applyLook(this.worn(this.look));
     // the hats out of the chests hang on the head bone; their own visibility says whether they are worn
     for (const a of this.attached) if (a.where === 'head') a.obj.traverse((o) => { if (o.userData.hat) o.scale.setScalar((o.userData.size ??= o.scale.x) * (on ? 1e-4 : 1)); });
   }

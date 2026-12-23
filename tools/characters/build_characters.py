@@ -1718,7 +1718,9 @@ def build(kind):
     # the cloth texture has its folds where the garment has them: v counts up from the hem of a shirt, down from a waistband
     tee_hem = hip.z - 0.035
     torso_c = V((0, hip.y - 0.02, tee_hem))
-    seat_z = waist - 0.045
+    # up to the natural waist: any lower and the swimwear looks out above the band when the hips bend
+    band = waist + (0.018 if female else 0.032)
+    seat_z = band
     Z, X = V((0, 0, 1)), V((1, 0, 0))
     # sleeves are unwrapped around the arm, everything else around the trunk; wide hips must not count as sleeves
     on_arm = lambda c: abs(c.x) >= sh.x + 0.03 and c.z > sh.z - 0.2 - (abs(c.x) - sh.x - 0.03) * 1.2
@@ -1776,8 +1778,8 @@ def build(kind):
     short_hem = knee.z + (0.1 if not female else 0.24)
     loose = lambda p: 0.012 * smoothstep((crotch + 0.03 - p.z) / 0.12)
     pelvis_uv = (lambda c: c.z >= crotch, V((0, hip.y - 0.02, seat_z)), Z, V((0, -1, 0)), 1.0)
-    add('Bottom_Shorts', [top(waist - 0.045), hem(short_hem, flare=0.012, trim=0.012, reach=0.16)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=7, min_off=0.0045, extra=loose)
-    add('Bottom_Pants', [top(waist - 0.045), hem(ankle.z + 0.2, flare=0.016, trim=0.03, reach=0.3)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=8, min_off=0.0045, extra=loose)
+    add('Bottom_Shorts', [top(band), hem(short_hem, flare=0.012, trim=0.012, reach=0.16)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=7, min_off=0.0045, extra=loose)
+    add('Bottom_Pants', [top(band), hem(ankle.z + 0.2, flare=0.016, trim=0.03, reach=0.3)], [pelvis_uv] + leg_uv, 'bottom', base=0.006, smooth=8, min_off=0.0045, extra=loose)
 
     bvh = BVHTree.FromPolygons([v.co for v in body.data.vertices], [p.vertices for p in body.data.polygons])
     if female:
