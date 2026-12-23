@@ -1,3 +1,4 @@
+import { BARE, HOUSES, ofHouse, VILLAGE, YARDS } from '../world/village/plan';
 import type { VillaSite } from './sites';
 
 /**
@@ -94,5 +95,12 @@ export const PUBLIC_SITES: VillaSite[] = [
     flat: [-9.5, -5.8, 8.9, 6.5], blend: 2.2, rounds: [[10.4, -2, 1.5, 99.7, 1.6, 0], [12.3, -2, 1.5, 98.7, 1.6, 0], [14.2, -2, 1.5, 97.7, 1.4, 0]],
     bare: [[-9.4, -5.8, 8.8, 6.4], [8.8, -3.6, 15.2, -0.4]],
     pits: [], clear: [[-11, -7, 11, 22], [8, -5, 16, 1], [10, 0, 19, 16]], daylight: 0.24,
+  },
+  {
+    // 半山村: the eight cottages of the islanders round a square with a well and a big tree, between the café and the river. One
+    // building of the toolkit; its yards and lanes: src/world/village
+    id: 'village', name: '半山村', x: VILLAGE.x, z: VILLAGE.z, rot: 0, pad: VILLAGE.y, floor: 0, ground: true,
+    flat: [-24.4, -23.4, 24.4, 25.4], blend: 0, bare: BARE, pits: [], clear: YARDS, lamp: 0.8, shown: 125, welded: true,
+    zones: HOUSES.map((h) => { const [ax, az] = ofHouse(h, -h.w - 0.35, -h.d - 0.35), [bx, bz] = ofHouse(h, h.w + 0.35, h.d + 0.35); return [Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]; }),
   },
 ];

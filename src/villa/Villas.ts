@@ -5,7 +5,7 @@ import type { World } from '../world/World';
 import { MaterialLibrary } from './materials';
 import { VILLAS, type VillaSite, toWorld } from './sites';
 import { stationById } from '../game/tv/stations';
-import { LOADED, SHOWN, Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
+import { LOADED, Villa, type Door, type Screen, type SeatData, type VillaTextures } from './Villa';
 
 /** What an interaction provider hands back (same shape as Offer in game/Interact.ts). */
 export interface VillaOffer { text: string; act: () => void; hint?: string; at?: Hold | null; knob?: boolean }
@@ -155,7 +155,7 @@ export class Villas {
       v.hold = this.hold || this.villas.some((o) => o !== v && o.loading);      // one after the other
       v.update(dt, player, hour, time, loose, camera);
       const d = Math.hypot(player.x - v.site.x, player.z - v.site.z);
-      if (v.ready && d < SHOWN) near = true;
+      if (v.ready && d < v.shown) near = true;
       if (v.ready && d < 60 && lamp === 0) {
         const l = v.local(player, this.tmp);
         l.y += 1.1;
@@ -234,6 +234,12 @@ export class Villas {
   }
 
   zoneName(pos: THREE.Vector3): string | null { return this.at(pos)?.site.name ?? null; }
+
+  /** Like `zoneName`, but also out of doors in a village: its square and gardens are part of it. */
+  placeName(pos: THREE.Vector3): string | null {
+    const v = this.villas.find(({ site: s }) => { if (!s.ground) return false; const [x0, z0, x1, z1] = s.flat; return pos.x - s.x > x0 && pos.x - s.x < x1 && pos.z - s.z > z0 && pos.z - s.z < z1; });
+    return v?.site.name ?? this.zoneName(pos);
+  }
 
   /** Interaction provider: doors, seats and beds, light switches. */
   readonly provider = (player: PlayerLike): VillaOffer | null => {
@@ -320,7 +326,11 @@ export class Villas {
     return { text, at: null, act: () => { this.onSound('tv'); this.onTv(v, sc); }, hint };
   }
 
+  /** What one can do at a shut door before opening it: to knock (game/village). */
+  knock: (v: Villa, d: Door, player: PlayerLike) => VillaOffer | null = () => null;
   private doorOffer(v: Villa, d: Door, player: PlayerLike): VillaOffer {
+    const first = d.open ? null : this.knock(v, d, player);
+    if (first) return first;
     const slide = d.data.type === 'slide';
     // the two leaves of a double door go together
     const twins = slide ? [] : v.doors.filter((o) => o !== d && o.data.type === 'swing' && o.data.label === d.data.label && o.data.y === d.data.y && Math.hypot(o.data.at[0] - d.data.at[0], o.data.at[1] - d.data.at[1]) < 1.8);

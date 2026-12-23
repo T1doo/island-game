@@ -220,6 +220,28 @@ MATS = {
     'kiln_chart': dict(color=(1, 1, 1), rough=0.9, art=61),
     'glaze_chart': dict(color=(1, 1, 1), rough=0.5, art=62),
     'noren_kiln': dict(color=(1, 1, 1), rough=0.95, art=63, double=True),
+    # ---- the residents' village: limewash and boards in many colours, all sharing the pictures above
+    'wash_cream': dict(acg='Plaster001', tile=2.2, tint=(1.0, 0.86, 0.6), rough=1.0, share='plaster'),
+    'wash_sage': dict(acg='Plaster001', tile=2.2, tint=(0.62, 0.74, 0.6), rough=1.0, share='plaster'),
+    'wash_rose': dict(acg='Plaster001', tile=2.2, tint=(0.95, 0.56, 0.45), rough=1.0, share='plaster'),
+    'wash_sky': dict(acg='Plaster001', tile=2.2, tint=(0.5, 0.72, 0.84), rough=1.0, share='plaster'),
+    'wash_ochre': dict(acg='Plaster001', tile=2.2, tint=(0.95, 0.67, 0.34), rough=1.0, share='plaster'),
+    'board_red': dict(acg='WoodSiding009', tile=1.9, tint=(0.72, 0.2, 0.15), rough=0.95, sat=0.12, share='board_white'),
+    'board_blue': dict(acg='WoodSiding009', tile=1.9, tint=(0.26, 0.42, 0.6), rough=0.95, sat=0.12, share='board_white'),
+    'slate_roof': dict(acg='RoofingTiles013A', tile=2.4, tint=(1.15, 1.3, 1.42), rough=1.0, share='roof'),
+    'paint_sea': dict(color=(0.07, 0.3, 0.42), rough=0.55),
+    'paint_sage': dict(color=(0.24, 0.36, 0.25), rough=0.55),
+    'paint_plum': dict(color=(0.3, 0.08, 0.15), rough=0.55),
+    'paint_mustard': dict(color=(0.8, 0.48, 0.07), rough=0.55),
+    'paint_red': dict(color=(0.6, 0.08, 0.05), rough=0.5),
+    'wool_yellow': dict(color=(0.85, 0.58, 0.16), rough=1.0),
+    'wool_blue': dict(color=(0.13, 0.27, 0.46), rough=1.0),
+    'wool_red': dict(color=(0.6, 0.12, 0.1), rough=1.0),
+    'wool_green': dict(color=(0.2, 0.36, 0.2), rough=1.0),
+    'cabbage': dict(color=(0.42, 0.62, 0.3), rough=0.65, double=True),
+    'tomato': dict(color=(0.82, 0.09, 0.04), rough=0.35),
+    'pumpkin': dict(color=(0.86, 0.36, 0.05), rough=0.5),
+    'village_art': dict(color=(1, 1, 1), rough=0.85, art='vl_atlas'),      # pictures, maps, dials and name boards, painted by make_village_art.py
 }
 
 
