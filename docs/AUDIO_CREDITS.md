@@ -91,6 +91,17 @@
 | sfx/cat | Cat meow | TRNGLE | [Freesound #362652](https://freesound.org/people/TRNGLE/sounds/362652/) | CC0 |
 | sfx/cat | Cat Meowing | lextrack | [Freesound #333916](https://freesound.org/people/lextrack/sounds/333916/) | CC0 |
 | sfx/purr | Cat Purring | Worldsday | [Freesound #449926](https://freesound.org/people/Worldsday/sounds/449926/) | CC0 |
+| sfx/neigh | G38-15-Perfect Horse Whinny.wav | craigsmith | [Freesound #437110](https://freesound.org/people/craigsmith/sounds/437110/) | CC0 |
+| sfx/neigh | Horse_Whinny.wav | foxen10 | [Freesound #149024](https://freesound.org/people/foxen10/sounds/149024/) | CC0 |
+| sfx/neigh | Renill de cavall / Horse Neigh | Salsero_classic | [Freesound #826753](https://freesound.org/people/Salsero_classic/sounds/826753/) | CC0 |
+| sfx/nicker | Horses - Soft Nicker | TheKingOfGeeks360 | [Freesound #861234](https://freesound.org/people/TheKingOfGeeks360/sounds/861234/) | CC0 |
+| sfx/nicker | Horse_Snorting.wav | KaleidacousticsAudio | [Freesound #628978](https://freesound.org/people/KaleidacousticsAudio/sounds/628978/) | CC0 |
+| sfx/snort | G38-16-Four Horse Snorts.wav | craigsmith | [Freesound #437111](https://freesound.org/people/craigsmith/sounds/437111/) | CC0 |
+| sfx/hoof_grass | R14-02-Slow Trot on Grass.wav | craigsmith | [Freesound #479739](https://freesound.org/people/craigsmith/sounds/479739/) | CC0 |
+| sfx/hoof_earth | R13-14-Horse Running and Pausing.wav | craigsmith | [Freesound #479686](https://freesound.org/people/craigsmith/sounds/479686/) | CC0 |
+| sfx/hoof_stone | Horse Clip Clopping Downhill (stereo) | swiftoid | [Freesound #182504](https://freesound.org/people/swiftoid/sounds/182504/) | CC0 |
+| sfx/horse_brush | 20149317_horse-being-brushed-while-shes-eating_ore-e-refineries_cool1_48000-16bit-mono_xxx_e-1-a_hevoslinja_aud.wav | ldezem | [Freesound #223358](https://freesound.org/people/ldezem/sounds/223358/) | CC0 |
+| sfx/finger_whistle | come_here_whistle.wav | mael46 | [Freesound #551960](https://freesound.org/people/mael46/sounds/551960/) | CC0 |
 | sfx/dog | LBS_FX DOG Small Alert Bark001.wav | LittleBigSounds | [Freesound #163459](https://freesound.org/people/LittleBigSounds/sounds/163459/) | CC0 |
 | sfx/dog | Small dog bark | giddster | [Freesound #484297](https://freesound.org/people/giddster/sounds/484297/) | CC0 |
 | sfx/hen | Chicken | D4XX | [Freesound #607245](https://freesound.org/people/D4XX/sounds/607245/) | CC0 |

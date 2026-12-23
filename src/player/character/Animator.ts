@@ -22,7 +22,7 @@ export type Anim =
   | 'chair' | 'chairTable' | 'chairEat' | 'chairSip' | 'eat' | 'harvest' | 'take' | 'throw' | 'chop' | 'carry' | 'push' | 'crouch' | 'talk' | 'yes' | 'no' | 'interact' | 'plant' | 'water' | 'kneel' | 'foldArms'
   | 'drive' | 'driveL' | 'driveR' | 'helm' | 'helmL' | 'helmR' | 'pilot'
   | 'bellPullL' | 'bellPullR' | 'drumming' | 'cranking' | 'ropeRing' | 'brush' | 'footplate' | 'shovel' | 'shovelUp' | 'cueAim' | 'rodsHold' | 'dartAim'
-  | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
+  | 'e_clap' | 'e_beckon' | 'e_salute' | 'e_thumbs' | 'e_kiss' | 'e_whistle' | 'e_highfive' | 'e_shrug' | 'e_facepalm' | 'e_cry' | 'e_stomp' | 'e_surprise' | 'e_pushup' | 'e_jacks' | 'e_yoga' | 'e_handstand' | 'e_cartwheel' | 'e_backflip'
   | 'e_meditate' | 'e_hug' | 'e_belly' | 'e_dry' | 'e_shower' | 'e_soak' | 'e_pant' | 'e_shiver' | 'e_warm' | 'e_breathe' | 'e_wade' | 'roll' | 'crouchWalk' | 'n_heart' | 'n_bow' | 'n_laugh' | 'n_think' | 'n_point' | 'n_vee' | 'n_score' | 'n_taichi'
   | 'steer' | 'steerL' | 'steerR' | 'gunner' | 'ride' | 'rideLight' | 'rideUp' | 'rideDown' | 'rideUpR' | 'rideDownR'
   | 'kick' | 'kickPass' | 'goalCheer' | 'keeperReady' | 'keeperSet' | 'keeperShuffle' | 'keeperShuffleR' | 'keeperDiveL' | 'keeperDiveR' | 'keeperUpL' | 'keeperUpR';

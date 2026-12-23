@@ -108,4 +108,3 @@ export function jumpAt(j: { at: number }): { x: number; z: number; yaw: number }
 export function open(x: number, z: number): number {
   return Math.min(beyond(x, z, YARD), beyond(x, z, { x0: 346, x1: 377, z0: -52, z1: -34 }), nearest(loopLine(), x, z).d - 4.2);
 }
-export const STALLS = HORSES.map((h, i) => ({ ...h, x: [388.25, 390.55, 356, 361][i], z: [-49.58, -49.58, -44, -38][i], yaw: [Math.PI, Math.PI, 1, -2][i] }));

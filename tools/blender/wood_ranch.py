@@ -697,9 +697,9 @@ def trough(emit):
     for q in (-0.35, 0.0, 0.35):
         box(stone, v3(q * 1.6, -0.02, 0.62 + 0.03 * math.sin(q * 9)), (0.26, 0.05, 0.22), grey(rng, 0.76, 0.95), M=rot_y(q * 0.2), ch=0.02)
     out(emit, 'ranchTrough', wood, solid, stone)
-    # its handle, turning about the origin; the grip hangs at +X
+    # its handle, turning about the origin; the grip is at its end, at +X
     solid = MB()
-    tube(solid, [v3(-0.12, 0.05, 0), v3(0, 0, 0), v3(0.2, 0.0, 0), v3(0.38, -0.1, 0), v3(0.48, -0.32, 0), v3(0.51, -0.42, 0)], [0.012, 0.017, 0.015, 0.014, 0.014, 0.02], 9, [shade(IRON, 1.4)] * 5 + [shade(IRON, 1.8)], [Z0] * 6)
+    tube(solid, [v3(-0.12, 0.05, 0), v3(0, 0, 0), v3(0.24, 0.03, 0), v3(0.44, 0.0, 0), v3(0.52, -0.03, 0), v3(0.7, -0.09, 0)], [0.012, 0.017, 0.015, 0.014, 0.017, 0.018], 9, [shade(IRON, 1.4)] * 5 + [shade(IRON, 1.8)], [Z0] * 6)
     out(emit, 'ranchPump', None, solid)
 
 
@@ -872,14 +872,14 @@ def jumps(emit):
         for x in (-HALF - 0.06, -0.6, 0.6, HALF + 0.06):
             beam(wood, v3(x, -0.3, s * 0.27), v3(x, 0.42, s * 0.27), 0.032, 0.022, OAK, ch=0.006)
         box(wood, v3(s * (HALF + 0.09), 0.2, 0), (0.016, 0.175, 0.24), shade(WARM, 0.95), ch=0.005)
-    for k in range(420):
+    for k in range(365):
         x, z = rng.uniform(-HALF, HALF), rng.uniform(-0.19, 0.19)
         h = rng.uniform(0.6, 0.78) + 0.03 * math.sin(x * 5)
         e = v3(x + rng.uniform(-0.09, 0.09), h, z * 1.25 + rng.uniform(-0.05, 0.05))
         g = rng.random()
         c = mix(hexc('#4c6a2c'), hexc('#86a045'), g) if rng.random() < 0.72 else mix(hexc('#7d5a34'), hexc('#a8834c'), g)
         cylinder(hay, v3(x, 0.24, z), e, 0.009, 0.005, 4, shade(c, 0.55), cap=False, col1=c)
-        if k % 2 == 0:                                       # leaves at the tips
+        if k % 3 == 0:                                       # leaves at the tips
             for q in range(3):
                 a = rng.uniform(0, math.tau)
                 d = v3(math.cos(a), 0.8, math.sin(a)) * 0.055
@@ -958,8 +958,8 @@ def held(emit):
     def carrot(mb, M, c, s=1.0, green=True, sides=12):
         O = hexc('#e8762a')
         c = np.array(c, float)
-        ts = np.linspace(0, 1, 10)
-        r = [0.012, 0.021, 0.0225, 0.021, 0.019, 0.0165, 0.014, 0.011, 0.007, 0.0015]
+        ts = np.linspace(0, 1, 10 if sides > 8 else 5)
+        r = [0.012, 0.021, 0.0225, 0.021, 0.019, 0.0165, 0.014, 0.011, 0.007, 0.0015] if sides > 8 else [0.012, 0.022, 0.019, 0.0125, 0.0015]
         tube(mb, [c + M @ (v3(0.003 * math.sin(t * 5), 0.002 * math.sin(t * 7), -0.05 + 0.2 * t) * s) for t in ts], [q * s for q in r], sides, [shade(O, 0.92 + 0.13 * (i % 2)) for i in range(10)], [Z0] * 10)
         if green:
             for k in range(9 if sides > 8 else 4):
@@ -971,12 +971,12 @@ def held(emit):
     out(emit, 'ranchCarrot', None, solid)
     # the basket of carrots
     solid = MB()
-    woven(solid, (0, 0, 0), [(0.17, 0.0), (0.2, 0.1), (0.225, 0.2)], 26, 0.013, ribs=8)
-    for k in range(20):
+    woven(solid, (0, 0, 0), [(0.17, 0.0), (0.2, 0.1), (0.225, 0.2)], 20, 0.0135, ribs=8)
+    for k in range(17):
         a = rng.uniform(0, math.tau)
         r = 0.13 * math.sqrt(rng.random())
         M = rot_y(rng.uniform(0, math.tau)) @ rot_x(rng.uniform(-0.3, 0.35))
-        carrot(solid, M, (r * math.cos(a), 0.16 + 0.055 * (k // 7) + rng.uniform(-0.01, 0.02), r * math.sin(a)), 1.05, k > 5, 7)
+        carrot(solid, M, (r * math.cos(a), 0.16 + 0.055 * (k // 6) + rng.uniform(-0.01, 0.02), r * math.sin(a)), 1.05, k > 6, 6)
     out(emit, 'ranchCarrots', None, solid)
     # the box of brushes: a tray with a handle
     wood, solid = MB(), MB()

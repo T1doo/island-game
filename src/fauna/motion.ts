@@ -157,6 +157,8 @@ export class FourLegs extends Mover {
   private x = new Extra();
   /** a jump over something: how far through it is (0..1), null on the ground */
   leap: number | null = null;
+  /** how far over the ground lies what it eats from (a rack, a trough, a hand), metres */
+  floor = 0;
   private off = 0;
 
   constructor(skel: Skeleton, mouth: THREE.Vector3, seed: number, private spec: FourSpec) {
@@ -223,7 +225,7 @@ export class FourLegs extends Mover {
     pose.solve();
     if (down > 0.01) {
       // turn neck and head down until the mouth is at the ground
-      const ground = (k.sleep > k.eat ? 0.10 : 0.012) * L + 0.004, nap = spec.nap ?? [1.5, -1.3], z = (k.sleep - doze) / (k.sleep - doze + k.eat);
+      const ground = (k.sleep > k.eat ? 0.10 : 0.012) * L + 0.004 + this.floor, nap = spec.nap ?? [1.5, -1.3], z = (k.sleep - doze) / (k.sleep - doze + k.eat);
       const dn = mix(spec.down[0], nap[0], z), dh = mix(spec.down[1], nap[1], z);
       let lo = 0, hi = 1;
       for (let i = 0; i < 8; i++) { const m = (lo + hi) / 2; if (this.mouthAt(np + m * dn, hp + m * dh) > ground) lo = m; else hi = m; }

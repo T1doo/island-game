@@ -152,7 +152,6 @@ import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
-import { STALLS } from '../world/ranch/plan';
 import { Horses } from './horse/Horses';
 import { Vehicles } from './vehicles/Vehicles';
 import { Album } from './photo/Album';
@@ -956,10 +955,10 @@ export class Game {
     this.atlas.vehicleSource = () => [...this.vehicles.sites(), this.train.site()];
 
     // the horses of the ranch
-    this.horses = new Horses(this.world, this.player, STALLS);
+    this.horses = new Horses(this.play.ctx, () => this.weather.day);
     this.scene.add(this.horses.group);
     this.horses.attach(this.interact);
-    this.horses.onNotice = (text) => this.hud.notify(text);
+    this.touch.addAction('吹哨叫马', 'KeyU');
     void this.horses.load();
 
     // animals on land and in the air; their prompts come last
@@ -1426,6 +1425,7 @@ export class Game {
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
+      if (input.hit('KeyU') && !this.build.active && !this.play.ride) this.horses.blow();
       if (input.hit('KeyP') && !this.places.scoping) this.settings.set('view', this.settings.data.view === 'first' ? 'third' : 'first');
       if (input.hit('KeyT') && !this.build.active) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
     }
