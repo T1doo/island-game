@@ -11,6 +11,7 @@
  * In a browser `isApp` is false and nothing here does anything.
  */
 import './app.css';
+import { host } from './host';
 import type { Splash } from '../ui/splash/Splash';
 
 /** Where the newest build of the game is published (GitHub Pages, deployed on every push to main). */
@@ -21,9 +22,9 @@ const CHECK_WAIT_MS = 2500;
 interface NativeBridge {
   isNativePlatform?: () => boolean;
   nativePromise<T>(plugin: string, method: string, options?: unknown): Promise<T>;
-  addListener(plugin: string, event: string, callback: (data: never) => void): unknown;
+  addListener(plugin: string, event: string, callback: (data: never) => void): { remove?: () => unknown } | undefined;
 }
-const bridge = (window as unknown as { Capacitor?: NativeBridge }).Capacitor;
+const bridge = (host as unknown as { Capacitor?: NativeBridge }).Capacitor;
 
 /** True inside the Android app. */
 export const isApp = !!bridge?.isNativePlatform?.();
@@ -82,17 +83,16 @@ export async function updateBeforeLoading(screen: Pick<Splash, 'say' | 'progress
   const offer = (on: boolean) => { below?.classList.toggle('asking', on); if (on) below?.append(skip); else skip.remove(); };
   skip.addEventListener('click', () => { waiting = false; offer(false); proceed(); });
 
-  bridge!.addListener('LiveUpdate', 'found', ((e: { size: number }) => {
+  const heard = [bridge!.addListener('LiveUpdate', 'found', ((e: { size: number }) => {
     found = true;
     if (!waiting) return;
     screen.say(`发现新版本，正在准备（${mb(e.size)} MB）…`);
     offer(true);
-  }) as (data: never) => void);
-  bridge!.addListener('LiveUpdate', 'progress', ((e: { done: number; total: number }) => {
+  }) as (data: never) => void), bridge!.addListener('LiveUpdate', 'progress', ((e: { done: number; total: number }) => {
     if (!waiting) return;
     screen.say(`正在下载新版本 ${mb(e.done)} / ${mb(e.total)} MB`);
     screen.progress(e.total ? e.done / e.total : 1);
-  }) as (data: never) => void);
+  }) as (data: never) => void)];
 
   screen.say('正在检查更新…');
   setTimeout(() => { if (!found && waiting) { waiting = false; proceed(); } }, navigator.onLine === false ? 0 : CHECK_WAIT_MS);
@@ -111,6 +111,7 @@ export async function updateBeforeLoading(screen: Pick<Splash, 'say' | 'progress
   }).then(() => { waiting = false; offer(false); proceed(); });
 
   await gate;
+  for (const h of heard) void h?.remove?.();       // the bridge belongs to the outer page: nothing of the island stays in it
   screen.progress(0, '正在加载…');
 }
 
@@ -148,5 +149,5 @@ function offerInstaller(apk: string): void {
  * "press again to leave" and a second press goes to the home screen.
  */
 export function onBack(handler: () => boolean): void {
-  (window as unknown as { __appBack?: () => boolean }).__appBack = handler;
+  (host as unknown as { __appBack?: () => boolean }).__appBack = handler;
 }

@@ -121,7 +121,7 @@ html.atlas-open #audio-ui { display: none; }
 
 /* ---------- phones (landscape) ---------- */
 html.touch #atlas { --a-pad: 14px; }
-html.touch .atlas-sheet { width: calc(100vw - 2 * max(6px, env(safe-area-inset-left), env(safe-area-inset-right))); height: calc(100vh - 12px); height: calc(100dvh - 12px); }
+html.touch .atlas-sheet { width: calc(100vw - 2 * max(6px, var(--inset-left, env(safe-area-inset-left)), var(--inset-right, env(safe-area-inset-right)))); height: calc(100vh - 12px); height: calc(100dvh - 12px); }
 html.touch #atlas:not(.open) { pointer-events: none; }
 html.touch .atlas-goal { right: var(--tc-r); top: calc(var(--hud-top) + var(--hud-map) + 7px); min-width: var(--hud-map); padding: 4px 11px 4px 8px; font-size: 12.5px; }
 @media (max-height: 540px) {

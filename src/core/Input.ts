@@ -3,6 +3,8 @@
  * On-screen controls (src/ui/Touch.ts) feed the same state through `setKey`, `tap`, `stick`, `addLook` and
  * `addZoom`, so game code only ever asks about key codes.
  */
+import { host, whileHere } from '../app/host';
+
 /** Keys the browser keeps even while the game has the mouse. */
 const KEEP = new Set(['F5', 'F12']);
 
@@ -39,10 +41,10 @@ export class Input {
       this.keys.delete(e.code);
     });
     // In full screen, ask the browser to hand over its own shortcuts too (Ctrl+W, Ctrl+T… cannot be stopped any other way).
-    document.addEventListener('fullscreenchange', () => {
-      const kb = (navigator as Navigator & { keyboard?: { lock?: () => Promise<void>; unlock?: () => void } }).keyboard;
-      if (document.fullscreenElement) kb?.lock?.().catch(() => {}); else kb?.unlock?.();
-    });
+    host.document.addEventListener('fullscreenchange', () => {
+      const kb = (host.navigator as Navigator & { keyboard?: { lock?: () => Promise<void>; unlock?: () => void } }).keyboard;
+      if (host.document.fullscreenElement) kb?.lock?.().catch(() => {}); else kb?.unlock?.();
+    }, { signal: whileHere });
     window.addEventListener('blur', () => this.keys.clear());
     el.addEventListener('mousedown', (e) => {
       if (e.button === 0 && this.locked) { this.pressed.add('Mouse0'); this.keys.add('Mouse0'); }       // a click while looking around uses the tool in hand

@@ -25,5 +25,5 @@
 .touched .ew-tip, .ew-extra { display: none; }
 html.touch .ew-item kbd { display: none; }
 html.touch .ew-ring { width: min(93vh, 480px); }
-html.touch .touched .ew-extra { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
+html.touch .touched .ew-extra { position: absolute; right: max(18px, var(--inset-right, env(safe-area-inset-right))); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
 @media (prefers-reduced-motion: reduce) { #emote-wheel, #emote-wheel * { transition: none !important; } }

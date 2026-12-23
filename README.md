@@ -312,11 +312,21 @@ game.touch.addAction('钓鱼', 'KeyF');     // 出现在“动作”列表里
 - `.github/workflows/android.yml` 在每次推送到 `main` 时构建安装包并更新 `android` 这个 Release，所以下载地址固定不变。
 - 安装包用仓库里的 `android/app/sideload.keystore` 签名。它是故意放进仓库的：安卓只允许用同一把钥匙签名的安装包覆盖安装，换了钥匙就得先卸载，存档也就没了。它只用于直接分发的安装包，以后上架应用商店要另用一把不公开的钥匙。
 - 网页代码开始依赖外壳里的新东西时（比如加了新的原生功能），把 `android/shell-version` 里的数字加一。旧外壳看到在线版要求的数字比自己大，就不会拿这次更新，而是提示玩家下载新的安装包。
-- 应用图标、启动底色和启动画面是同一套傍晚的画面，见下面“启动画面”。底色写在 `android/app/src/main/res/values/ic_launcher_background.xml`、`capacitor.config.json`、`manifest.webmanifest` 和 `index.html`，要改一起改。
+- 应用图标、启动底色和启动画面是同一套傍晚的画面，见下面“启动画面”。底色写在 `android/app/src/main/res/values/ic_launcher_background.xml`、`capacitor.config.json`、`manifest.webmanifest`、`index.html` 和 `island.html`，要改一起改。
+
+## 外层页面和岛
+
+`index.html` 是外层页面，岛（`island.html`）在它里面的一个框（iframe）里运行。这样以后坐船去第二座岛时，可以把整座旧岛拿掉，内存全部还回来，而全屏、声音和安卓应用的连接都留在外层，不会断。
+
+- 岛里的代码要用全屏、横屏锁定、键盘锁定、屏幕键盘占的高度（`visualViewport`）或安卓的 `Capacitor` 时，一律通过 `src/app/host.ts` 的 `host`，不要用 `window`。在 `host` 上加监听时带上 `{ signal: whileHere }`，否则岛拿掉后内存还不回来。
+- 样式里避开手机挖孔要写 `var(--inset-left, env(safe-area-inset-left))`（上下左右同理）：框里的页面读不到 `env()`。
+- **退路**：岛没有回应、加载出错，或者连续两次没加载完，就自动打开不带外层的 `island.html`，一天之内都这样。要整个关掉外层，把 `index.html` 里的 `SHELL` 改成 `false`。
+- 测试脚本：带 `?auto` 或 `?noshell` 时直接打开 `island.html`，和以前一样。像玩家那样启动的脚本用 `tools/app/frame.mjs` 的 `island(page)` 找到岛所在的页面。
+- 检查：`GAME_URL=… node tools/app/shell.mjs`，可以只跑 `quick`（退路，不到半分钟）、`play`（真实启动）或 `swap`（换两次岛，看内存）。
 
 ## 启动画面
 
-画面是游戏自己拍的：傍晚从海上看海岛，远航号单独抠出来，随着加载进度从太阳前面驶向码头。`index.html` 里已经有主画面、标题和第一行文字，脚本还没到就能看见；`src/ui/splash/Splash.ts` 管进度、轮换的地点介绍和开始按钮；`sea.worker.ts` 在后台线程里让海面起伏、云慢慢飘，所以页面忙着加载时也不卡（没有显卡时自动不开，保持静止画面）。其余动画只用 `transform` 和 `opacity`。
+画面是游戏自己拍的：傍晚从海上看海岛，远航号单独抠出来，随着加载进度从太阳前面驶向码头。`island.html` 里已经有主画面、标题和第一行文字，脚本还没到就能看见；`src/ui/splash/Splash.ts` 管进度、轮换的地点介绍和开始按钮；`sea.worker.ts` 在后台线程里让海面起伏、云慢慢飘，所以页面忙着加载时也不卡（没有显卡时自动不开，保持静止画面）。其余动画只用 `transform` 和 `opacity`。
 
 ```bash
 node tools/splash/shoot.mjs            # 从游戏里拍原图 → shots/splash/（需要先 npm run dev，约 1 分钟）

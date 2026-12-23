@@ -1,5 +1,5 @@
 /* the study 听松书屋: writing desk, books, guqin (src/ui/study, src/game/play/Study.ts) */
-.st-desk { position: fixed; inset: 0; z-index: 60; display: none; grid-template-columns: 1fr auto 1fr; align-items: center; gap: clamp(12px, 2.6vw, 40px); padding: 14px max(18px, env(safe-area-inset-right)) 34px max(18px, env(safe-area-inset-left)); color: #f3e8d2; font-family: var(--font); user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
+.st-desk { position: fixed; inset: 0; z-index: 60; display: none; grid-template-columns: 1fr auto 1fr; align-items: center; gap: clamp(12px, 2.6vw, 40px); padding: 14px max(18px, var(--inset-right, env(safe-area-inset-right))) 34px max(18px, var(--inset-left, env(safe-area-inset-left))); color: #f3e8d2; font-family: var(--font); user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
   background: radial-gradient(120% 90% at 50% 40%, rgba(74, 44, 28, 0.9), rgba(30, 17, 12, 0.96)); }
 .st-desk.open { display: grid; animation: st-in 0.25s ease; }
 @keyframes st-in { from { opacity: 0; } }

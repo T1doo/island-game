@@ -1,5 +1,6 @@
 import { canShare, fileName, installer, save, saveWord, share, type Outcome } from '../../game/photo/save';
 import { clockOf, dateOf, partOfDay, skyOf, type Album, type Photo } from '../../game/photo/Album';
+import { host as outer, whileHere } from '../../app/host';
 import { filterOf } from '../../render/Lens';
 import { postcard, STYLES, type Style } from './postcard';
 
@@ -30,8 +31,8 @@ export class Viewer {
     this.stage.addEventListener('click', (e) => { if (e.target === this.stage) this.close(); });
     window.addEventListener('keydown', (e) => { if (this.isOpen) this.key(e); }, true);
     // phones: the writing line stays above the on-screen keyboard
-    const vv = window.visualViewport;
-    vv?.addEventListener('resize', () => r.style.setProperty('--keys', `${Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))}px`));
+    const vv = outer.visualViewport;
+    vv?.addEventListener('resize', () => r.style.setProperty('--keys', `${Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))}px`), { signal: whileHere });
     document.body.append(r);
   }
 
