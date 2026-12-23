@@ -17,6 +17,8 @@ export interface VisitLines {
   bye: string;
   /** a letter, some days later: read, never spoken */
   letter: string;
+  /** what takes the place of the first thing said on a chair, and of the letter, once a story of theirs is over (npc/facts.ts) */
+  since?: { fact: string; sit: string; letter: string };
 }
 /** Things that go into the player's bag; the pieces for the wall are in build/catalog.ts. */
 export type Present = { wall: 'clock' | 'wreath' } | { coconut: number } | { banana: number } | { fish: string; cm: number };
@@ -147,6 +149,10 @@ export const VISIT: Record<string, VisitLines> = {
     photos: '[想]你这几张比我那两千张都强。我得好好学学。', me: '[跳]等等，这里面有我！终于有一张不是我拍的了！',
     sit: ['[想]我跟你说个秘密……算了，还是等办成了再说。', '[心]以后我们也想有这么一间。咳，我说的是我和小雅。'], bye: '[挥]小雅该找我了，先走啦！照片洗出来送你！',
     letter: '你好！\n在你家拍的那几张我洗出来了，张张都好，因为你家好看，不是我技术好。\n另外有件事想请教：如果要在一个很重要的时刻，说一句很重要的话，是在早上说好，还是在傍晚说好？\n别让小雅看到这封信。\n小林',
+    since: {
+      fact: 'tale.ring', sit: '[笑]大媒人，那天的事，我到现在还跟做梦一样。',
+      letter: '你好！\n在你家拍的那几张我洗出来了，张张都好，因为你家好看，不是我技术好。\n另外有件事想请教：婚礼上，新郎能不能自己按快门？小雅说不能。我觉得还可以再商量商量。\n小林',
+    },
   },
   xiaoya: {
     yes: '[笑]好呀好呀！我正好串了个东西，想找面墙挂呢。', knock: '[挥]嗨！我把那个拍照的甩掉啦，快开门！',
@@ -154,6 +160,10 @@ export const VISIT: Record<string, VisitLines> = {
     photos: '[笑]你比小林会拍！这话千万别告诉他。', me: '[心]这张我好喜欢！小林拍了一千九百张都没这张好。',
     sit: ['[笑]悄悄告诉你，他相机包里有个小盒子，我装没看见。', '[想]度假的房子住着也好，可还是自己的家最踏实。'], bye: '[挥]再不回去，他又要对着海鸥拍一下午了。拜拜！',
     letter: '嗨！\n花环挂好了吗？要是有一颗贝壳掉了，别着急，那颗是我用糖浆粘的，当时没有胶水。\n小林最近总问我喜欢早上还是傍晚。我说都行。其实我喜欢傍晚。\n你要是碰巧跟他聊天，可以碰巧提一句。\n小雅',
+    since: {
+      fact: 'tale.ring', sit: '[心]你看，戒指。小林擦它，比擦镜头还勤。',
+      letter: '嗨！\n花环挂好了吗？要是有一颗贝壳掉了，别着急，那颗是我用糖浆粘的，当时没有胶水。\n我在串一个新的，婚礼那天挂。小林问能不能串个镜头盖进去。\n我说不能。你说呢？\n小雅',
+    },
   },
   yunpopo: {
     yes: '[笑]去！怎么不去！我把这锅茶炒完就下山。', knock: '[挥]有人没有？我云婆婆，给你暖房来啦！',

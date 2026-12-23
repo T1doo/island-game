@@ -10,6 +10,7 @@ import type { Npc } from '../npc/Npc';
 import type { ActId } from '../npc/people';
 import type { Spot } from '../npc/Spots';
 import { away, floorUnder, inside, type Entry, type House } from './house';
+import { holds } from '../npc/facts';
 import { ANY, VISIT } from './visitLines';
 
 export interface VisitHost {
@@ -213,7 +214,7 @@ export class Visit {
     if (at && near && ((this.told === 0 && this.said > 5) || (this.told === 1 && this.said > 30 && at.kind === 'seat'))) {
       this.told++;
       const v = VISIT[this.id];
-      if (at.kind === 'photo') { if (!this.saw) this.say(at.item && host.pictured(at.item, this.id) ? v.me : v.photos); this.saw = true; } else if (at.kind === 'seat' && this.satOn < 2) this.say(v.sit[this.satOn++]);
+      if (at.kind === 'photo') { if (!this.saw) this.say(at.item && host.pictured(at.item, this.id) ? v.me : v.photos); this.saw = true; } else if (at.kind === 'seat' && this.satOn < 2) { this.say(!this.satOn && v.since && holds(v.since.fact) ? v.since.sit : v.sit[this.satOn]); this.satOn++; }
     }
     if ((this.dwell -= dt) < 0) this.next(h);
   }

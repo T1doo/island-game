@@ -42,7 +42,7 @@ for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
 for (const l of [STAY, THERE]) add('miduo', l);
 for (const l of [ASK, WAITING, RIGHT, ...TASKS]) add(CUPS_WHO, l);
 add(LATTE.who, LATTE.line);
-for (const [who, v] of Object.entries(VISIT)) for (const line of [v.yes, v.knock, v.first, v.again, v.photos, v.me, ...v.sit, v.bye, ...Object.values(ANY)]) add(who, line);      // (their letters are only read)
+for (const [who, v] of Object.entries(VISIT)) for (const line of [v.yes, v.knock, v.first, v.again, v.photos, v.me, ...v.sit, ...(v.since ? [v.since.sit] : []), v.bye, ...Object.values(ANY)]) add(who, line);      // (their letters are only read)
 for (const [who, line] of spokenHere()) add(who, line);
 /** which menus are served in a building */
 const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'], surf: ['surfbar'] };
