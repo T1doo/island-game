@@ -17,7 +17,8 @@ export type Motion =
   | 'wing'       // rays: a wave runs out along the wings
   | 'jelly'      // the bell pulses, the tentacles trail
   | 'clam'       // the upper shell opens and closes
-  | 'crawl';     // turtles on land: aInst = stroke (radians), how hard they row, how much the hind flippers dig, head up
+  | 'crawl'      // turtles on land: aInst = stroke (radians), how hard they row, how much the hind flippers dig, head up
+  | 'stroke';    // a turtle that swims where it wants: aInst = stroke (radians), how hard it rows, head to its left, head up (radians)
 
 export interface SeaMaterialOptions {
   motion?: Motion;
@@ -35,6 +36,8 @@ export interface SeaMaterialOptions {
   sheen?: number;
   /** a pattern drawn over the colour: the winding grooves of brain coral, the pores of sponges and plate corals, the plates of a turtle's shell and skin, or the grain of a crab's armour */
   pattern?: 'brain' | 'pores' | 'scutes' | 'armour';
+  /** every animal has a pale drawing of its own on the shell, by which it is known again (with 'scutes'; `aMark` per instance: 0 … 7, or -1 for none) */
+  marked?: boolean;
   /** a painted skin (needs texture coordinates); its colours are stored at 1/1.4 of their value */
   skin?: THREE.Texture;
 }
@@ -103,7 +106,44 @@ const MOVE: Record<Motion, string> = {
       transformed.y += aInst.w * k * 0.16;
       transformed.z -= abs(aInst.w) * k * 0.03;
     }`,
+  // the same parts, under water: both front flippers beat together like wings, the tips after the rest, and trail along the
+  // shell between two strokes; the hind ones steer; the head turns on its neck
+  stroke: /* glsl */ `
+    float part = floor(aSway.y + 0.01), k = aSway.x, out1 = abs(position.x), side = sign(position.x), lag = aInst.x - k * 0.9;
+    if (part < 1.0) {
+      float idle = 1.0 - aInst.y;
+      transformed.y += (sin(lag) * 0.62 * aInst.y - 0.12 * idle) * k * out1;
+      transformed.z += (-cos(lag) * 0.3 * aInst.y - 0.34 * idle) * k * out1;
+      transformed.x -= side * (abs(sin(lag)) * 0.12 * aInst.y + 0.16 * idle) * k * out1;
+      transformed.y += (position.z - 0.12) * cos(lag) * 0.35 * aInst.y * k;      // the blade turns with the beat
+    } else if (part < 3.0) {
+      transformed.y += sin(aInst.x * 0.5 + fract(aSway.y + 0.01) * 3.0) * 0.05 * k;
+      transformed.x += (aInst.z * 0.12 - side * 0.05 * aInst.y) * k;
+    } else {
+      float a = aInst.z * k, b = aInst.w * k, dz = transformed.z - 0.42;
+      vec3 q = vec3(transformed.x * cos(a) + dz * sin(a), transformed.y, dz * cos(a) - transformed.x * sin(a));
+      transformed = vec3(q.x, q.y + q.z * sin(b), 0.42 + q.z * cos(b) - (q.y - 0.07) * sin(b));
+    }`,
 };
+
+/**
+ * The drawings on the shells of the turtles somebody has nursed, one for each of their names (NAMES in game/turtles/Guest.ts):
+ * bubbles, a square rice cake, the coil of a snail, two rounds, a scallop, a flower, a biscuit with a bite out of it, the moon.
+ * Above 0 inside; q runs from -1 to 1 over the middle of the shell, the head towards +y.
+ */
+const MARKS = /* glsl */ `
+  varying float vMark;
+  float seaMark(int m, vec2 q) {
+    float r = length(q), a = atan(q.x, q.y);
+    if (m == 0) return max(max(0.42 - length(q - vec2(-0.18, -0.38)), 0.3 - length(q - vec2(0.36, 0.2))), 0.2 - length(q - vec2(-0.12, 0.62)));
+    if (m == 1) { vec2 d = abs(q) - 0.42; return 0.2 - length(max(d, 0.0)) - min(max(d.x, d.y), 0.0); }
+    if (m == 2) { float turn = fract(a / 6.2832 - r * 1.75 + 0.5); return r > 0.9 ? 0.9 - r : (0.27 - abs(turn - 0.5)) * 0.55; }
+    if (m == 3) return max(0.34 - length(q - vec2(0.0, 0.0)), 0.13 - abs(r - 0.68));
+    if (m == 4) { vec2 p = q + vec2(0.0, 0.62); float l = length(p), b = atan(p.x, p.y); return min(1.12 + 0.05 * cos(b * 14.0) - l, min((0.82 - abs(b)) * l, 0.11 - 0.2 * smoothstep(0.55, 1.0, cos(b * 14.0)) * step(0.3, l))); }
+    if (m == 5) return max(0.16 - r, min(0.56 + 0.26 * cos(a * 5.0) - r, r - 0.24));
+    if (m == 6) { float d = min(0.72 - r, length(q - vec2(0.62, 0.5)) - 0.36); d = min(d, length(q - vec2(-0.28, 0.2)) - 0.1); d = min(d, length(q - vec2(0.18, -0.3)) - 0.1); return min(d, length(q - vec2(-0.2, -0.36)) - 0.08); }
+    return min(0.76 - r, length(q - vec2(0.34, 0.16)) - 0.58);
+  }`;
 
 /** The shadow of something that moves in the vertex shader. */
 export function seaDepth(motion: Motion): THREE.MeshDepthMaterial {
@@ -126,10 +166,10 @@ const cache = new Map<string, THREE.MeshLambertMaterial>();
  * playing over it. Movement runs in the vertex shader. Materials with the same options are shared.
  */
 export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMaterial {
-  const motion = o.motion ?? 'still', key = JSON.stringify([motion, !!o.twoSided, o.glow ?? 0, o.opacity ?? 1, o.caustics ?? 1, o.translucent ?? 0, o.sheen ?? 0, o.pattern ?? '', o.skin ? 'skin' : '']), own = key + (o.skin?.uuid ?? '');
+  const motion = o.motion ?? 'still', key = JSON.stringify([motion, !!o.twoSided, o.glow ?? 0, o.opacity ?? 1, o.caustics ?? 1, o.translucent ?? 0, o.sheen ?? 0, o.pattern ?? '', o.skin ? 'skin' : '', !!o.marked]), own = key + (o.skin?.uuid ?? '');
   const hit = cache.get(own);
   if (hit) return hit;
-  const animal = motion === 'fish' || motion === 'legs' || motion === 'flipper' || motion === 'wing' || motion === 'jelly' || motion === 'clam' || motion === 'crawl';
+  const animal = motion === 'fish' || motion === 'legs' || motion === 'flipper' || motion === 'wing' || motion === 'jelly' || motion === 'clam' || motion === 'crawl' || motion === 'stroke';
   const mat = new THREE.MeshLambertMaterial({
     vertexColors: true, map: o.skin ?? null, side: o.twoSided ? THREE.DoubleSide : THREE.FrontSide,
     transparent: (o.opacity ?? 1) < 1, opacity: o.opacity ?? 1, depthWrite: (o.opacity ?? 1) >= 1,
@@ -141,10 +181,11 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         uniform float uTime;
         attribute vec2 aSway;
         ${animal ? 'attribute vec4 aInst;' : ''}
+        ${o.marked ? 'attribute float aMark; varying float vMark;' : ''}
         varying vec3 vSeaPos; varying vec3 vSeaObj; varying vec3 vSeaFace;
         varying vec3 vSeaNormal;`)
       .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
-        vSeaObj = position; vSeaFace = normal;
+        vSeaObj = position; vSeaFace = normal;${o.marked ? ' vMark = aMark;' : ''}
         #ifdef USE_INSTANCING
           vec3 seaOrigin = instanceMatrix[3].xyz;
         #else
@@ -166,7 +207,8 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
         uniform sampler2D tCaustics; uniform sampler2D uNoiseTex;
         varying vec3 vSeaPos; varying vec3 vSeaObj; varying vec3 vSeaFace;
         varying vec3 vSeaNormal;
-        const vec3 SEA_ABSORB = vec3(0.052, 0.016, 0.0085);`)
+        const vec3 SEA_ABSORB = vec3(0.052, 0.016, 0.0085);
+        ${o.marked ? MARKS : ''}`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         // (at the edge of a tiny triangle the colour is extrapolated and can fall below zero, which ends up as a black dot)
         ${o.skin ? `diffuseColor.rgb *= ${SKIN_GAIN.toFixed(1)};` : ''}
@@ -214,6 +256,12 @@ export function seaMaterial(o: SeaMaterialOptions = {}): THREE.MeshLambertMateri
             float ray = 0.5 + 0.3 * sin(th * 13.0 + grain * 14.0) + 0.28 * sin(th * 29.0 + g2 * 9.0) + (g2 - 0.5) * 0.7;
             float amber = mix(smoothstep(0.1, 0.95, ray * (0.5 + 5.0 * d1)) * 0.8 + 0.08, smoothstep(0.3, 0.9, cell) * 0.4 + grain * 0.5, rim);
             vec3 shell = mix(vec3(0.13, 0.055, 0.02), vec3(0.56, 0.27, 0.07), clamp(amber, 0.0, 1.0)) * (0.75 + 0.6 * grain);
+            ${o.marked ? `if (vMark > -0.5) {
+              // grown into the horn, not painted on: ragged at the edge, the rays of the plate faintly through it
+              float inside = seaMark(int(vMark + 0.5), (vSeaObj.xz - vec2(0.0, 0.075)) / 0.15 + (texture2D(uNoiseTex, vSeaObj.xz * 3.1).rg - 0.5) * 0.2);
+              float k = smoothstep(-0.03, 0.05, inside) * (0.72 + 0.28 * g2);
+              shell = mix(shell, vec3(0.74, 0.52, 0.25) * (0.72 + 0.3 * grain + 0.18 * ray), k); seam = mix(seam, 1.0, k * 0.75);
+            }` : ''}
             diffuseColor.rgb = mix(vec3(0.16, 0.12, 0.05), shell, seam) * (0.75 + 0.35 * smoothstep(0.03, 0.2, vSeaObj.y));
           } else {
             vec2 sp = (abs(vSeaObj.z) > 0.5 && abs(vSeaObj.x) < 0.14 ? vec2(vSeaObj.x + vSeaObj.y, vSeaObj.z) * 26.0 : vSeaObj.xz * 17.0), ip = floor(sp), fp = fract(sp);
