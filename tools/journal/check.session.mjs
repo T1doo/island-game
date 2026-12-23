@@ -13,7 +13,7 @@ export default async ({ page, run }) => {
   const step = (n = 30) => run((g, n) => { for (let i = 0; i < n; i++) g.step(1 / 30); }, n);
   const draw = () => run((g) => { g.renderEnabled = true; g.step(1 / 30); g.renderEnabled = false; });
   const ready = () => page.waitForFunction('window.__game !== undefined', { timeout: 180000 });
-  const counts = () => run((g) => Object.fromEntries(g.journal.sections.map((s) => [s.id, s.stamps ? s.stamps().filter((x) => x.got).length : s.marks().filter((x) => x.got).length])));
+  const counts = () => run((g) => Object.fromEntries(g.journal.sections.map((s) => [s.id, s.stamps ? s.stamps().filter((x) => x.got).length : (s.marks?.() ?? s.notes?.() ?? []).filter((x) => x.got).length])));
   const start = async (warm) => { const u = new URL(page.url()); if (warm) u.searchParams.delete('nowarm'); else u.searchParams.set('nowarm', ''); await page.goto(u.href, { waitUntil: 'load' }); await ready(); };
   await page.evaluate((old) => { localStorage.clear(); for (const k in old) localStorage.setItem(k, JSON.stringify(old[k])); }, OLD);
   await start(true);
