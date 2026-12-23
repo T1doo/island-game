@@ -18,6 +18,9 @@ import type { Valley } from '../../world/phoenix/Valley';
 import { HandLift } from '../canopy/HandLift';
 import { Orchids } from '../canopy/Orchids';
 import { KitchenGarden } from '../garden/KitchenGarden';
+import { Boobies } from '../seafall/Boobies';
+import { Curtain } from '../seafall/Curtain';
+import { Descent } from '../seafall/Descent';
 import { CoastPlay } from '../coast/CoastPlay';
 import { Fair } from '../park/Fair';
 import { Turtles } from '../turtles/Turtles';
@@ -52,6 +55,7 @@ import { Fireflies } from './Fireflies';
 import { Wishes } from './Wishes';
 import { Lake } from './Lake';
 import { ReefSand } from './ReefSand';
+import { LeafBoats } from './LeafBoats';
 import { RiverRaft } from './RiverRaft';
 import { WaterSlide } from './WaterSlide';
 import { LAGOON_SLIDE } from '../../villa/lagoon';
@@ -180,7 +184,7 @@ export class Play {
   readonly coast: CoastPlay;
   readonly garden: KitchenGarden;
   readonly hoist: HandLift;
-  readonly orchids: Orchids;
+  readonly orchids: Orchids; readonly leaves: LeafBoats;
   /** the amusement park: coaster, Ferris wheel, carousel, bumper cars */
   readonly fair: Fair;
   /** the beaches: loungers, parasols, trampoline, slackline, sandcastles, kites, the lifeguard's tower… */
@@ -189,13 +193,15 @@ export class Play {
   readonly tea: TeaCraft;
   /** clay, glaze and the dragon kiln of 溪山窑 */
   readonly pottery: PotteryCraft;
+  /** beside the sea-cliff waterfall: the fixed rope down the rock, and the birds on the ledge */
+  readonly descent: Descent; readonly boobies: Boobies;
   readonly store: Store;
   /** A book is open and has the keys: the game is paused. */
   get reading(): boolean { return !!this.lookout?.open || this.beach.reading || this.study.open || this.observatory.open || this.coast.open || this.week.open; }
   private toys: Toy[];
   readonly synth: Synth;
   readonly models: Models;
-  /** what every plaything is handed, for the stories as well */
+  /** what every plaything is handed, for the stories and the horses as well */
   readonly ctx: PlayCtx;
   /** set by the game: pushes a small boat out of the big ship's side */
   offShip: ((p: THREE.Vector3, r: number) => boolean) | null = null;
@@ -263,7 +269,8 @@ export class Play {
     this.toys.push(this.sand);
     if (this.lookout) this.toys.push(this.lookout);
     this.toys.push(this.racks, this.pots, this.bigNet, this.pads, this.callers, this.tide, this.blowhole);
-    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.clams = new Clams(ctx, host.mirror, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.petals = new PetalPlay(ctx, host.valley, this.swings), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day), this.fair = new Fair(ctx));
+    this.toys.push(this.seedlings = new Seedlings(ctx, host.day), new MudLife(ctx), this.turtles = new Turtles(ctx, host.day), this.clams = new Clams(ctx, host.mirror, host.day), this.coast = new CoastPlay(ctx, host, host.day), this.petals = new PetalPlay(ctx, host.valley, this.swings), this.garden = new KitchenGarden(ctx, host.day, host.tea.puffs), this.hoist = new HandLift(ctx), this.orchids = new Orchids(ctx, host.day), this.leaves = new LeafBoats(ctx, host.day), this.fair = new Fair(ctx));
+    this.toys.push(this.descent = new Descent(ctx), this.boobies = new Boobies(ctx, host.day), new Curtain(ctx));
     if (this.peak) this.toys.push(this.peak);
     if (spots.tea) this.toys.push(new TeaRoom(ctx, spots.tea));
     this.toys.push(this.tea = new TeaCraft(ctx, host.tea), this.pottery = new PotteryCraft(ctx, host.pottery));
@@ -282,7 +289,7 @@ export class Play {
 
   /** What the player is riding or busy with, for the on-screen buttons: 'swing', 'boat', 'balloon', 'fishing', 'zip', 'rappel', 'basket', 'raft', 'river' (the raft on the rapids), 'slide', 'archery', 'rope', 'dive', 'chess', 'piano', 'photo', the beach rides ('trampoline', 'slackline', 'rings', 'float', 'pole', 'sand'), 'week' (something on 七日滩) or ''. */
   get ride(): string {
-    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy ? 'rappel' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.sand.busy ? 'write' : this.piano.busy || this.guqin.busy || this.music.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.busy ? 'river' : this.fair.ride || this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride || (this.week.busy ? 'week' : '');
+    return this.swings.busy ? 'swing' : this.boats.busy ? 'boat' : this.balloon?.busy ? 'balloon' : this.fishing.busy ? 'fishing' : this.ziplines.busy ? 'zip' : this.lines.busy || this.descent.busy ? 'rappel' : this.boobies.dancing ? 'birddance' : this.basket.busy ? 'basket' : this.gomoku.busy ? 'chess' : this.sand.busy ? 'write' : this.piano.busy || this.guqin.busy || this.music.busy ? 'piano' : this.lookout?.busy ? 'photo' : this.flume.busy ? 'slide' : this.river.ridden ? 'river' : this.fair.ride || this.lake.ride || this.archery.ride || this.pool.ride || this.beach.ride || (this.week.busy ? 'week' : '');
   }
 
   offer(player: Player, time: number): Offer | null {

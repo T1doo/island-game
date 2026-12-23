@@ -116,12 +116,13 @@ export function addSections(journal: Journal, game: Game): void {
   /** what a number in the store of the playthings means; `rare` ones are only listed once they exist */
   const lines: [string, string, (v: number) => string, 'rare'?][] = [
     ['surf.best', '冲浪最高分', (v) => `${Math.round(v)} 分`], ['surf.waves', '冲过的浪', (v) => `${v} 道`], ['race.best', '帆船计时赛', time],
+    ['ranch.best', '马术障碍赛', time], ['ranch.clear', '一根横木都没碰掉', times, 'rare'], ['ranch.brushed', '给小马刷毛', times], ['ranch.fed', '喂小马的胡萝卜', (v) => `${v} 根`],
     ...game.north.spots.lines.map((l): [string, string, (v: number) => string] => [`cliff.best.${l.id}`, `攀岩：${l.name}`, time]),
     ['foot.goals', '足球进球', (v) => `${v} 个`], ['foot.fastest', '最快的一脚', (v) => `每小时 ${Math.round(v)} 公里`], ['foot.pk.best', '点球连胜', (v) => `${v} 场`], ['foot.target.best', '限时打靶', (v) => `${v} 分`],
     ['beach.rally', '沙滩排球连颠', times], ['beach.bounce', '蹦床跳得最高', (v) => `${v.toFixed(1)} 米`], ['beach.slack', '走完扁带', time], ['beach.rings', '套圈', (v) => `${v} 分`], ['beach.castles', '堆好的沙堡', (v) => `${v} 座`],
     ['maze.best', '走出竹林迷宫', time], ['maze.pandas', '找到的石熊猫', (v) => `${[0, 1, 2].filter((k) => v & (1 << k)).length} / 3 只`], ['gomoku.win', '五子棋赢了', (v) => `${v} 盘`],
     ['pool.win', '台球赢了', (v) => `${v} 局`], ['foos.win', '桌上足球赢了', (v) => `${v} 局`], ['darts.win', '飞镖赢了', (v) => `${v} 局`],
-    ['hits', '船炮打中靶子', times], ['waterSlide', '坐水滑道', times], ['blowhole', '被海水喷泉托起来', times], ['wishes', '在大榕树许愿', times], ['lotusLights', '放过的荷花灯', (v) => `${v} 盏`], ['fireworks', '点过的烟花', (v) => `${v} 支`],
+    ['hits', '船炮打中靶子', times], ['waterSlide', '坐水滑道', times], ['blowhole', '被海水喷泉托起来', times], ['seafall.down', '走下海崖', times], ['seafall.up', '攀绳上崖顶', times], ['seafall.dance', '和鲣鸟跳完的舞', (v) => `${v} 支`], ['seafall.gifts', '舞伴送的小礼物', (v) => `${v} 件`, 'rare'], ['wishes', '在大榕树许愿', times], ['lotusLights', '放过的荷花灯', (v) => `${v} 盏`], ['fireworks', '点过的烟花', (v) => `${v} 支`],
     ['roast.done', '烤好的鱼', (v) => `${v} 条`, 'rare'], ['roast.perfect', '烤得刚刚好', (v) => `${v} 条`, 'rare'], ['fish.given', '送出去的鱼', (v) => `${v} 条`, 'rare'], ['trade.visits', '赶上商船', times, 'rare'],
   ];
   journal.add({

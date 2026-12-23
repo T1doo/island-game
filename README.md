@@ -25,7 +25,7 @@
 
 ## 宝箱和道具
 
-岛上和海底一共藏着 46 个宝箱，走到跟前按 `E` 打开。第一个就在出生点旁边的路牌下，里面有绳索枪和一张藏宝图（按 `M` 看大地图，红叉是还没开的宝箱）。越好的东西藏得越高、越难到。喷气背包和肩上的鹦鹉不用找，一开局就有。
+岛上和海底一共藏着 49 个宝箱，走到跟前按 `E` 打开。第一个就在出生点旁边的路牌下，里面有绳索枪和一张藏宝图（按 `M` 看大地图，红叉是还没开的宝箱）。越好的东西藏得越高、越难到。喷气背包和肩上的鹦鹉不用找，一开局就有。
 
 - **绳索枪**（`3`）：准星对着岩壁、石头、树干或自己钉下的岩钉，变绿时按 `F` 或鼠标左键，把自己拉过去；途中按空格松手
 - **岩钉**（`4`）：攀爬时按 `F` 钉进岩壁，靠近按 `E` 挂在上面休息，按 `R` 收回；绳索枪能从更远的地方勾住岩钉
@@ -423,6 +423,7 @@ python tools/blender/build_summit.py          # 峰顶望海峰的望海阁、�
 python tools/blender/build_teahouse.py        # 石门岛山顶的茶轩“听潮轩”、古琴、茶具、浑天仪 → teahouse.glb（石台由 src/world/Terrace.ts 现场砌；做完用 squeeze.mjs 压缩；能玩的在 src/game/play/TeaRoom.ts）
 python tools/blender/build_tea.py             # 茶山的茶垄 → tea.glb（梯田的地面和石墙由 src/world/teaGround.ts、TeaHill.ts 现场砌；做完用 squeeze.mjs 压缩；茶馆是 tools/villa/villa_teahill.py）
 python tools/blender/build_springs.py         # 东北坡的温泉台地“山涧温泉”：一层层钙华池、池水、暖溪 → springs.glb，并写回 src/world/springs/shape.json（池子的位置在同目录 plan.json；约 90 秒；做完用 squeeze.mjs 压缩）
+python tools/blender/build_seafall.py         # 东北岸的“海崖瀑布”：三叠瀑布的崖壁、水潭、水帘后的石台、鲣鸟的岩架 → seafall.glb，并写回 src/world/seafall/shape.json（位置都在同目录 plan.json；约 2.5 分钟；做完用 squeeze.mjs 压缩；水在 src/world/Waterworks.ts，能玩的在 src/game/seafall/）
 python tools/blender/build_spa.py             # 温泉边的更衣小亭、煮蛋摊、捞蛋网、接水竹槽、池沿小灯、毛巾和鸡蛋 → spa.glb（摆放在 src/world/springs/HotSprings.ts，能玩的在 src/game/play/HotSpring.ts；做完用 squeeze.mjs 压缩）
 python tools/blender/build_harbor.py          # 全岛各处：帐篷（木平台、前廊、篷布）等 → harbor.glb（帐篷的位置和平整地面在 src/world/tents.ts）
 python tools/blender/build_stones.py          # 岛上的散石、石像、环石和石棚、石拱、泉边石、跳水石、攀爬石、踏脚石、堆石头的石块 → stones.glb（造型在 stonework.py，石头的断裂、风化和裂缝在 stone.py；表面是山体的岩石，见 materials.ts 的 live；做完用 squeeze.mjs 压缩）
@@ -478,6 +479,7 @@ VID=e START=-2.4,0,-20 node tools/shots/session.mjs tools/villa/reach.mjs "nohud
 动物（`tools/fauna/`，原模型的链接见 CREDITS.md，下载成 GLB 放到 `tools/fauna/.cache/src-<编号前 8 位>.glb`）：
 
 ```bash
+python tools/fauna/booby.py                   # 蓝脚鲣鸟 → tools/fauna/.cache/（身子和翅膀的做法与金刚鹦鹉共用）
 python tools/fauna/macaw.py                   # 金刚鹦鹉 → tools/fauna/.cache/
 python tools/fauna/animals.py                 # 其他动物（可以加名字只做几种）→ tools/fauna/.cache/
 node tools/fauna/pack.mjs                     # 压缩 → public/models/fauna/

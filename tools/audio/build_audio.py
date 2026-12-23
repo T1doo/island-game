@@ -57,6 +57,8 @@ FS = {
     'macaw_a': 875522, 'macaw_b': 879960, 'goat_a': 581240, 'goat_b': 677220, 'goat_c': 683259, 'goat_d': 691476,
     'pig_a': 442907, 'pig_b': 442906, 'pig_c': 442905, 'pig_d': 233183, 'piglet_a': 442904, 'cat_a': 448084, 'cat_b': 110011, 'cat_c': 362652, 'cat_e': 333916, 'purr': 449926,
     'dog_b': 163459, 'dog_c': 484297, 'hen_a': 607245, 'hen_b': 424076, 'rooster_a': 435508, 'rooster_c': 233160, 'chick_a': 468451, 'flamingo_a': 535778, 'flap_a': 240469, 'flap_b': 240476,
+    'horse_a': 437110, 'horse_b': 149024, 'horse_c': 826753, 'snort_a': 437111, 'snort_b': 628978, 'nicker_a': 861234, 'hoof_g': 479739, 'hoof_e': 479686, 'hoof_s': 182504,
+    'fingers_a': 551960, 'groom_a': 223358,
     # things people do: doors, chests and tools, building, fishing, the table, boats, fireworks, drums
     'creak_v1': 502505, 'creak_v2': 502504, 'creak_v3': 502511, 'creak_m': 377552, 'door_creak': 219499, 'door_creak2': 219492, 'door_close': 266682, 'sdoor_a': 176146,
     'chest_a': 771164, 'chest_b': 573654, 'treasure_a': 456965, 'hammer_a': 202231, 'hammer_b': 707864, 'anvil_a': 270588, 'anvil_b': 270589,
@@ -138,6 +140,14 @@ SHOTS = {
     # a young cat, close by. Whole breaths, soft one way and fuller the other. The rumble below 150 Hz is taken out and the
     # rattle above it brought up: with the rumble left in, a purr heard close is the growl of a monster
     'purr':       dict(src='purr', cuts=[(1.5, 3.9), (6.1, 4.0), (8.3, 4.7)], hp=150, rate=1.12, tone=[(90, -30), (150, -9), (260, 0), (600, 7), (1500, 12), (3000, 8), (6000, -6)], peak=-9, fade=0.9, fade_in=0.35),
+    'neigh':      dict(cuts=[('horse_a', 10.76, 1.65), ('horse_b', 3.33, 1.95), ('horse_c', 0.04, 1.85)], hp=250, peak=-6, fade=0.3, fade_in=0.02),
+    'nicker':     dict(cuts=[('nicker_a', 0.12, 0.46), ('snort_b', 1.2, 0.55)], hp=140, tone=[(140, -12), (300, 0), (700, 5), (2000, 8), (6000, -4)], peak=-8, fade=0.15, fade_in=0.03),
+    'snort':      dict(src='snort_a', cuts=[(1.99, 0.45), (4.35, 0.42), (6.14, 0.52), (8.49, 0.46)], hp=160, tone=[(160, -4), (600, 2), (2500, 0), (8000, -8)], peak=-8, fade=0.12, fade_in=0.02),
+    'hoof_grass': dict(src='hoof_g', cuts=[(4.412, 0.2), (5.455, 0.2), (11.284, 0.2), (6.497, 0.2), (3.427, 0.2), (4.761, 0.2)], hp=70, tone=[(80, -8), (200, -2), (500, 7), (1500, 11), (5000, 6), (9000, -6)], peak=-5, fade=0.1),
+    'hoof_earth': dict(src='hoof_e', cuts=[(3.322, 0.19), (2.983, 0.19), (4.804, 0.2), (2.07, 0.2), (3.963, 0.2), (4.317, 0.18)], hp=80, peak=-5, fade=0.09),
+    'hoof_stone': dict(src='hoof_s', cuts=[(9.858, 0.2), (10.097, 0.2), (10.925, 0.2), (7.52, 0.2), (14.924, 0.2), (19.009, 0.2)], hp=120, peak=-5, fade=0.1),
+    'horse_brush': dict(src='groom_a', cuts=[(8.8, 0.6), (10.25, 0.6), (12.0, 0.6)], hp=400, tone=[(400, -6), (1200, 0), (4000, 2), (9000, -6)], peak=-9, fade=0.25, fade_in=0.1),
+    'finger_whistle': dict(src='fingers_a', cuts=[(2.38, 1.0), (9.0, 0.85)], hp=600, peak=-6, fade=0.06, fade_in=0.02),
     'dog':        dict(cuts=[('dog_b', 0.29, 0.34), ('dog_b', 0.70, 0.36), ('dog_b', 0.29, 0.9), ('dog_c', 0.57, 0.36)], hp=150, peak=-6, fade=0.09, fade_in=0.004),
     'hen':        dict(cuts=[('hen_a', 0.86, 0.68), ('hen_b', 0.06, 1.2), ('hen_b', 1.88, 0.52), ('hen_b', 2.43, 0.42), ('hen_b', 3.12, 0.92)], hp=200, peak=-7, fade=0.09, fade_in=0.01),
     'rooster':    dict(cuts=[('rooster_a', 0.15, 1.75), ('rooster_c', 0.26, 1.8)], hp=250, peak=-6, fade=0.2, fade_in=0.01),
@@ -394,7 +404,7 @@ def build_shots(names=None):
     for name, i, a in files:
         by.setdefault(name, []).append((i, a))
     for name, items in by.items():
-        if name.startswith(('step_', 'brush_', 'climb_', 'twig', 'slide', 'knock', 'crack', 'gulp', 'munch', 'creak', 'hammer', 'reel', 'page', 'cutlery', 'paddle', 'clack', 'firework')):
+        if name.startswith(('step_', 'hoof_', 'brush_', 'climb_', 'twig', 'slide', 'knock', 'crack', 'gulp', 'munch', 'creak', 'hammer', 'reel', 'page', 'cutlery', 'paddle', 'clack', 'firework')):
             rms = [np.sqrt((a ** 2).mean()) for _, a in items]
             target = float(np.median(rms))
             items = [(i, np.clip(a * min(1.6, target / r), -0.98, 0.98)) for (i, a), r in zip(items, rms)]

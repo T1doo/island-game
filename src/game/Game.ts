@@ -63,6 +63,8 @@ import { applyWest } from '../world/West';
 import { applyStreams } from '../world/Streams';
 import { HotSprings } from '../world/springs/HotSprings';
 import { applySprings } from '../world/springs/ground';
+import { applySeaFall } from '../world/seafall/ground';
+import { SeaFall } from '../world/seafall/SeaFall';
 import { applyTerraces } from '../world/Terraces';
 import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
@@ -157,6 +159,8 @@ import { MirrorBeach } from '../world/mirror/MirrorBeach';
 import { Mirror } from '../world/mirror/Mirror';
 import { Garden, gardenFloors } from '../world/garden/Garden';
 import { applyGarden } from '../world/garden/ground';
+import { applyRanch, ranchFloors } from '../world/ranch/ground';
+import { Ranch } from '../world/ranch/Ranch';
 import { CanopyWalk } from '../world/canopy/CanopyWalk';
 import { applyCanopy } from '../world/canopy/ground';
 import { LOOKOUT } from '../world/canopy/plan';
@@ -175,6 +179,7 @@ import { Inventory } from './items/Inventory';
 import { ItemsUi } from '../ui/ItemsUi';
 import { Trees } from './Trees';
 import { Canopy } from './vehicles/canopy';
+import { Horses } from './horse/Horses';
 import { Vehicles } from './vehicles/Vehicles';
 import { Bikes } from './bike/Bikes';
 import { Album } from './photo/Album';
@@ -257,6 +262,7 @@ export class Game {
   /** the arms at the junctions of the paths */
   readonly signposts: Signposts;
   readonly springs: HotSprings;
+  readonly seaFall: SeaFall;
   readonly lampGlow: LampGlow;
   readonly mushrooms: Mushrooms;
   /** swings, boats, fishing, the bell, fireworks, the balloon… */
@@ -306,6 +312,7 @@ export class Game {
   readonly tv: Tv;
   /** Off-road cars, helicopters and speedboats. */
   readonly vehicles: Vehicles;
+  readonly horses: Horses;
   /** Two bicycles at every stand. */
   readonly bikes: Bikes;
   /** life under the sea, and diving */
@@ -381,6 +388,7 @@ export class Game {
     applyTents(assets);          // level ground under the tents
     applyTrail(assets);          // the bed of the stone path up the mountain
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
+    applySeaFall(assets);        // the cliff behind the great fall into the sea, and the two paths to it
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
     applyPhoenix(assets);        // the flame trees and golden trees under the cable car, the path through them
@@ -394,6 +402,7 @@ export class Game {
     applyTurtles(assets);        // the path over the railway to the turtle beach, level sand for the hatchery
     applyPark(assets);           // level ground for the rides of the amusement park, and the paths between them
     applyGarden(assets);         // the two terraces of the kitchen garden and the orchard, and the path down to them
+    applyRanch(assets);          // the yard, meadow and course of the riding stable, the path to it and the one down to the beach
     applyCanopy(assets);         // where the basket of the canopy walk comes down, and the path to it
     refineTeaHill(assets);       // the same ground finer: after everything else that digs near it
     refineMangrove(assets);      // the banks of the channels finer
@@ -422,6 +431,7 @@ export class Game {
     this.landmarks = new Landmarks(this.world, this.route, this.sites.lanterns, this.sites.tower, this.sites.lighthouse);
     coast.furnish(this.sites, this.landmarks);
     this.springs = new HotSprings(this.world, assets);
+    this.seaFall = new SeaFall(this.world, assets);
     this.north = new NorthFace(this.world, this.route);
     this.beaches = new Beaches(this.world);
     const bay = new Bay(this.world, this.beaches, this.landmarks);
@@ -443,6 +453,7 @@ export class Game {
     this.valley = new Valley(this.world, this.sites, this.landmarks);                      // the swing, the bench and the petals of 凤凰花谷
     const park = new Park(this.world, this.sites, this.landmarks);                         // what stands still in 鲸歌游乐园, and the steel of its coaster
     const orchard = new Garden(this.world, this.sites, this.landmarks);                     // the wall, beds, fruit trees and huts of 半亩园
+    const ranch = new Ranch(this.world, this.sites, this.landmarks);                       // the riding stable 云坡牧场
     const canopy = new CanopyWalk(this.world, this.sites, this.landmarks);                    // the bridges and decks from the tree house to the look-out above the leaves
     const pottery = new Pottery(this.world, this.landmarks);                              // the arch over the river and the way to 溪山窑
     if (!params.has('fresh')) keepSavedHouses(this.world);
@@ -473,7 +484,9 @@ export class Game {
     this.cave.dress(this.dressing);
     this.landmarks.build(assets, this.dressing);
     this.springs.build(this.dressing);
+    this.seaFall.build(this.dressing, this.beaches.spots.rests);
     this.scene.add(this.springs.group);
+    this.scene.add(this.seaFall.group);
     this.north.build(assets, this.dressing);
     this.beaches.build(this.dressing);
     this.strand = new Strand(this.world, assets, this.dressing); this.scene.add(this.strand.group);
@@ -497,6 +510,7 @@ export class Game {
     turtles.build(this.dressing); mirrorBeach.build(this.dressing);
     this.valley.build(this.dressing, this.vegetation.instances); this.scene.add(this.valley.group);
     orchard.build(assets, this.dressing);
+    ranch.build(this.dressing);
     park.build(assets, this.dressing);
     wind.build(this.dressing);
     coast.build(this.dressing);
@@ -506,7 +520,7 @@ export class Game {
     this.route.fitLadders();
     spots.build(this.dressing);
     this.mushrooms = new Mushrooms(this.world, assets, this.vegetation.instances, this.landmarks.lamps);      // after everything that stands in the forest
-    this.grass.pave([...this.sites.floors, ...bikeStands.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors(), ...parkFloors()]);
+    this.grass.pave([...this.sites.floors, ...bikeStands.floors, ...pavedGround(), ...RANGE_FLOORS, doorGarden(this.mushrooms.giants), ...cableFloors(), ...gardenFloors(), ...parkFloors(), ...ranchFloors()]);
     this.scene.add(this.mushrooms.group);
     this.lampGlow = new LampGlow(this.world, [...this.mushrooms.lamps, ...this.landmarks.lamps, ...this.north.lamps, ...this.springs.lamps, ...this.beaches.lamps, ...jettyLamps(), ...stallLamps(this.world)]);
     this.scene.add(this.lampGlow.group);
@@ -1036,12 +1050,19 @@ export class Game {
     this.bikes.addTouch(this.touch);
     this.bikes.onNotice = (text) => this.hud.notify(text);
     this.bikes.ground = (at) => this.audio.surfaceAt(at, this.time);
-    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.play.sand.sites(), this.train.site()];
+    this.atlas.vehicleSource = () => [...this.vehicles.sites(), ...this.bikes.sites(), ...this.horses.sites(), ...this.play.sand.sites(), this.train.site()];
 
     this.umbrella = new Umbrella(this.player, this.audio.engine, !params.has('fresh'));
     this.umbrella.onDrop = (x, y, z) => this.vehicles.puffs.emit(x, y, z, 0, -0.6, 0, 0.022, 0, 0.75, 0.75, 0.82, 0.97, 0.75, 0.1, 8);
     this.scene.add(this.umbrella.group);
     this.cave.keep.add(this.umbrella.group);
+
+    // the horses of the ranch
+    this.horses = new Horses(this.play.ctx, () => this.weather.day);
+    this.scene.add(this.horses.group);
+    this.horses.attach(this.interact);
+    this.touch.addAction('吹哨叫马', 'KeyY');
+    void this.horses.load();
 
     // animals on land and in the air; their prompts come last
     this.fauna = new Fauna({
@@ -1384,7 +1405,7 @@ export class Game {
     this.lightUp();
     undo.push(() => { guests.clear(); this.scene.remove(guests); });
     undo.push(this.sea.warm(), this.build.warm(), this.npcs.warm());
-    undo.push(this.fauna.warm());
+    undo.push(this.fauna.warm(), this.horses.warm());
     const lit = new Set<THREE.Object3D>();
     this.scene.traverseVisible((o) => { if ((o as THREE.Light).isLight) lit.add(o); });
     let dark = 0;
@@ -1410,8 +1431,9 @@ export class Game {
   /** what carries the player at the moment */
   private carrier(): Carrier | null {
     if (this.bikes.carrier) return { kind: 'bike', object: this.bikes.carrier };
+    if (this.horses.back) return { kind: 'horse', object: this.horses.back };
     const v = this.vehicles.riding, row = this.play.boats.ridden, bamboo = this.play.river.ridden ?? this.play.lake.raft.ridden, sail = this.sail.boats.on, air = this.play.balloon?.ridden, coach = this.train.carriage;
-    if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage };
+    if (this.cable.carriage) return { kind: 'cable', object: this.cable.carriage, other: this.cable.twin };
     if (this.play.fair.carriage) return this.play.fair.carriage;
     if (coach) return { kind: this.train.aboard < 2 ? 'tender' : 'train', object: coach };
     if (v?.model) return { kind: v.kind === 'boat' ? 'speedboat' : v.kind, object: v.model.root };
@@ -1552,6 +1574,7 @@ export class Game {
     if (!paused) {
       if (input.hit('KeyH')) this.settings.set('showHelp', !this.settings.data.showHelp);
       if (input.hit('F3')) this.settings.set('showFps', !this.settings.data.showFps);
+      if (input.hit('KeyY') && !this.build.active && !this.play.ride) this.horses.blow();
       if (input.hit('KeyP') && !this.places.scoping) this.settings.set('view', this.settings.data.view === 'first' ? 'third' : 'first');
       if (input.hit('KeyT') && !this.build.active) this.sky.timeScale = this.sky.timeScale > 1 ? this.baseTimeScale : 60;
     }
@@ -1570,7 +1593,7 @@ export class Game {
     this.lightKey(dt, hands);
     if (this.touch.active) {
       const t = this.touch.ctx;
-      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? this.player.state; t.main = this.parlour.button || this.play.week.button || this.play.fair.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
+      t.state = this.vehicles.touchState ?? this.bikes.touchState ?? (this.horses.riding ? 'horse' : null) ?? this.player.state; t.main = this.parlour.button || this.play.week.button || this.play.fair.button; t.ride = this.build.active ? 'build' : this.parlour.ride || this.play.ride || this.surf.riding || this.sail.ride || this.train.ride; t.prompt = paused || this.player.frozen ? '' : this.interact.prompt?.text ?? ''; t.paused = covered;
       t.emoting = this.player.state === 'pose' && this.emotes.ready; t.low = this.player.crouching; t.dashing = this.player.speed > 5.4;
       this.touch.update();
     }
@@ -1580,7 +1603,7 @@ export class Game {
     this.cable.before(dt);
     this.play.fair.before(dt, this.rig, this.first.on);
     this.trade.before(dt, this.time, !paused);
-    this.first.ride = this.player.state === 'ride' ? (this.bikes.riding ? 'bike' : 'vehicle') : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
+    this.first.ride = this.player.state === 'ride' ? (this.bikes.riding ? 'bike' : this.horses.riding ? 'horse' : 'vehicle') : this.play.ride || (this.surf.riding ? 'surf' : this.sail.ride || this.train.ride);
     this.first.armed = this.inventory.hand === 'ropegun' && !this.build.active;
     this.first.lamp = this.lantern.hold;
     this.first.brolly = this.umbrella.hold;
@@ -1594,7 +1617,7 @@ export class Game {
     if (this.cave.under.active && this.player.state === 'fly') { this.player.stopFlying(); this.hud.notify('洞里太窄，飞不起来'); }
     if (this.cave.entered) { this.cave.entered = false; this.hud.notify('进入回声洞 · 萤火虫会跟着你照路'); }
     const inCar = this.vehicles.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov, this.viewHeight);
-    const driving = this.bikes.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov) ?? inCar;
+    const driving = this.bikes.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.sky.time, this.fov) ?? inCar ?? this.horses.update(dt, paused ? null : input, this.time, this.rig, this.camera, this.fov, this.viewHeight);
     this.player.touch.bow(dt);
     const posing = !!this.play.lookout?.busy || this.play.sand.busy, seen = posing || this.talk.isOpen;
     if (!this.parlour.busy) this.first.arms(dt);
@@ -1717,6 +1740,7 @@ export class Game {
     this.grass.update(this.camera, this.world);
     this.water.update(dt, this.viewHeight, cam);
     this.springs.update(cam);
+    this.seaFall.update(cam);
     { const h = this.sky.time, day = THREE.MathUtils.smoothstep(h, 5.5, 7) * (1 - THREE.MathUtils.smoothstep(h, 17.5, 19)); this.campfire.update(dt, this.time, day, air.rain); }
     this.chests.update(dt, this.time, cam, this.inventory.has('map'));
     this.itemsUi.update(dt, { ...(this.play.archery.busy ? this.play.archery.aiming : this.gear.crosshair), crosshair: this.play.archery.busy ? this.play.archery.aiming.show : this.gear.crosshair.show, gliding: this.player.gliding, lantern: this.lantern.on, umbrella: this.umbrella.on, flying: this.player.state === 'fly', visible: !paused, dot: this.first.on && !this.places.scoping && !this.play.gomoku.busy && !posing && !this.parlour.busy });
@@ -1732,7 +1756,7 @@ export class Game {
     this.fauna.update(dt, this.camera, this.sky.time);
 
     const deepZone = this.cave.zoneName(p);
-    this.hud.tuckHelp(!!this.vehicles.riding || !!this.bikes.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.play.music.kind || this.surf.riding || this.sail.ride || this.train.ride));
+    this.hud.tuckHelp(!!this.vehicles.riding || !!this.bikes.riding || !!this.horses.riding || this.parlour.busy || this.talk.isOpen || this.football.playing || !!(this.play.ride || this.play.music.kind || this.surf.riding || this.sail.ride || this.train.ride));
     this.hud.update(dt, {
       clock: this.sky.clock, hour: this.sky.time, weather: this.weather.kind, zone: deepZone ?? this.villas.zoneName(p) ?? this.play.fair.zoneName(p) ?? this.world.meta.zoneNames[this.world.zoneAt(p.x, p.z)], zoneBlurb: deepZone ? this.cave.blurb(deepZone) : undefined, x: p.x, z: p.z,
       yaw: this.player.yaw, camYaw: this.rig.yaw, fast: this.sky.timeScale > 1,

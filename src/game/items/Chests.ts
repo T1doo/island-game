@@ -5,6 +5,7 @@ import { DIG } from '../../world/BaySigns';
 import { SUMMIT_DECK } from '../../world/summitGround';
 import type { World } from '../../world/World';
 import { spot } from '../../world/basalt';
+import { OUT, out } from '../../world/seafall/ground';
 import { VILLAS, floorY, toWorld } from '../../villa/sites';
 import type { ItemId } from './defs';
 import type { Inventory } from './Inventory';
@@ -223,6 +224,8 @@ const CHESTS: ChestDef[] = [
     at: (w) => onFloor(w, -397.5, -222, 56, 0.5) },
   { id: 'basalt', place: '石柱海岸，喷泉旁的高石柱顶上', loot: [['piton', 6], ['coin', 45]],
     at: (w) => { const p = spot(65.1, 3.6); return onFloor(w, p.x, p.z, 6.6, 0.9); } },
+  { id: 'seaFall', place: '海崖瀑布，最后一道水帘的背后', loot: [['piton', 6], ['coin', 45]],
+    at: (w) => { const [x, z] = out(-8.1, -2.4); return onFloor(w, x, z, 2.7, Math.atan2(OUT.x, OUT.z) - 0.15); } },
   { id: 'caveEast', place: '东坡洞口外的山肩上', loot: [['piton', 6], ['coin', 25]],
     at: (w) => { const [x, z] = settle(w, 218.4, -236.9, 0.5); return { x, z, yaw: -0.27 }; } },
   { id: 'palms', place: '岛东南角的椰林沙滩', loot: [['toothNecklace', 1], ['coin', 15]],

@@ -6,6 +6,7 @@
 export interface News { who: string; after: string; line: string }
 
 export const NEWS: News[] = [
+  { who: 'chenbo', after: 'leaf.kept', line: '[想]上游漂下来的，我都收着。|[点]不知道是谁放的。' },
   { who: 'agui', after: 'roast.perfect', line: '[笑]听说你自己烤出了一条两面金黄的？|[点]行啊，往后咱们算半个同行。' },
   { who: 'dapeng', after: 'fish.freed', line: '[点]我看见你把鱼放回去了。|小的放，大的留，海就不会空。你懂行。' },
   { who: 'chenbo', after: 'trade.visits', line: '[想]滩头那条红帆船，你去瞧过了？|[笑]那个老罗，我年轻时在南边的港口就见过他。胡子比现在黑。' },
