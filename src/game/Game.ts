@@ -68,6 +68,7 @@ import { applyTents } from '../world/tents';
 import { applySeabed } from '../sea/seabed';
 import { applyTrail } from '../world/trailGround';
 import { applyWays } from '../world/waysGround';
+import { applyCoast } from '../world/coast/plan';
 import { ForestWays } from '../world/ForestWays';
 import { applyTeaHill, refineTeaHill } from '../world/teaGround';
 import { TeaHill } from '../world/TeaHill';
@@ -348,6 +349,7 @@ export class Game {
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
+    applyCoast(assets);          // where the two paths along the west and the north coast run
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it

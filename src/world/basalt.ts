@@ -88,11 +88,16 @@ const WAY_DOWN: [number, number][] = [[-414, -227], [-418.5, -233.5], [-427, -23
 
 /** The way on from the end of the path: a stair of columns down to the pavement, no step higher than a knee. [x, z, height] */
 const STAIR: [number, number, number][] = [[-514, -213.4, 12.55], [-518, -212.8, 11.2], [-522.3, -214.5, 9.55], [-523, -219, 7.8], [-521.5, -224, 6], [-520, -229, 4.25], [-520.5, -234, 2.6], [-522, -237.5, 2.05]];
-/** The nearest point of it: how far away, and how high the stair is there. */
+/** Even ways over the pavement from the foot of the stair to the two paths along the coast (coast/ground.ts), so that nobody has to jump: south and north. */
+const OVER: [number, number, number][][] = [
+  [[-522, -237.5, 2.05], [-526.5, -234.5, 2.0], [-532, -229.5, 1.95], [-537.5, -223.5, 1.95], [-541.5, -217, 2.1]],
+  [[-522, -237.5, 2.05], [-521.5, -245, 2.1], [-521, -254, 2.1], [-521.8, -263, 2.0], [-524.5, -271, 1.8], [-528, -277.5, 1.55]],
+];
+/** The nearest point of them: how far away, and how high the way is there. */
 function stair(x: number, z: number): { off: number; y: number } {
   let off = Infinity, y = 0;
-  for (let i = 0; i + 1 < STAIR.length; i++) {
-    const [ax, az, ay] = STAIR[i], [bx, bz, by] = STAIR[i + 1], dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+  for (const line of [STAIR, ...OVER]) for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az, ay] = line[i], [bx, bz, by] = line[i + 1], dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - ax - dx * t, z - az - dz * t);
     if (d < off) { off = d; y = mix(ay, by, t); }
   }
   return { off, y };
