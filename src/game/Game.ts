@@ -136,6 +136,8 @@ import { applyMangrove, refineMangrove } from '../world/mangrove/ground';
 import { Mangrove } from '../world/mangrove/Mangrove';
 import { applyTurtles } from '../world/turtles/ground';
 import { TurtleBeach } from '../world/turtles/TurtleBeach';
+import { applyMirror } from '../world/mirror/ground';
+import { Mirror } from '../world/mirror/Mirror';
 import { Signposts } from '../world/Signposts';
 import { NorthFace } from '../world/NorthFace';
 import { LampGlow } from '../world/LampGlow';
@@ -178,6 +180,8 @@ export class Game {
   readonly roofs: Roofs;
   readonly terrain: Terrain;
   readonly ocean: Ocean;
+  /** the film of water on 镜海滩 that mirrors the sky at low tide */
+  readonly mirror: Mirror;
   readonly vegetation: Vegetation;
   readonly route: Route;
   private ways: ForestWays;
@@ -348,6 +352,7 @@ export class Game {
     applySprings(assets);        // the ground under the hot springs, their brook and the path to them
     applyCable(assets);          // level ground for the two stations of the cable car, and the paths to them
     applyMangrove(assets);       // the channels between the mangroves on the north-east shore
+    applyMirror(assets);         // the wide flat of sand on the west coast that the tide lays bare
     applyWays(assets);           // the beds of the paths through the western rainforest
     applyRailway(assets);        // the cutting and the embankments of the little railway
     applyPottery(assets);        // the slope under the dragon kiln, the way over the river to it
@@ -481,6 +486,12 @@ export class Game {
       this.sky.sun.shadow.mapSize.set(2048, 2048);
     }
     this.post = new Post(this.renderer, this.scene, this.camera, mobile ? 2 : 4);
+    this.mirror = new Mirror({
+      scene: this.scene, renderer: this.renderer, camera: this.camera, mobile,
+      things: () => [this.sky.dome, this.skyLights.group, this.player.character.root, this.terrain.group, this.vegetation.group, this.dressing.group, this.play.group, this.gear.group, this.lantern.group, this.fauna.group, this.npcs.group, this.vehicles.group],
+      whole: () => { const c = this.player.character, headless = c.headless, shown = c.root.visible; c.headless = false; c.root.visible = !this.places.scoping; return () => { c.headless = headless; c.root.visible = shown; }; },
+    }, assets);
+    this.scene.add(this.mirror.mesh);
     this.trees = new Trees(this.world, assets, VEG_TYPES, this.vegetation.instances);
     this.trees.picks = picks;
     this.trees.onFruit = (type, index, share) => this.vegetation.setFruit(type, index, share);
@@ -1553,6 +1564,7 @@ export class Game {
     this.cave.update(dt, this.time, this.player, this.camera, this.sky.sun, this.sky.hemi, this.scene, this.viewHeight, this.lantern);
     this.terrain.update(cam);
     this.ocean.update(cam);
+    this.mirror.update(dt, this.sky.time);
     this.dolphins.update(dt, cam, G.uSunColor.value, G.uSunDir.value.y, G.uAmbient.value);
     this.vegetation.update(this.camera, this.sky.sun);
     this.grass.update(this.camera, this.world);
@@ -1606,7 +1618,7 @@ export class Game {
     this.tv.place(dt, p);
     if (this.renderEnabled && !this.touch.upright && (!(this.atlas.covers || this.tv.covers) || this.frame % 20 === 0)) {
       pass.drawing = true;
-      try { this.photo.before(); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
+      try { this.photo.before(); this.mirror.draw(shut > 0.5 || this.atlas.covers || this.tv.covers); this.post.render(dt); this.photo.shutter(); } finally { pass.drawing = false; }
     }
     if (this.play.lookout?.due) this.snapshot();
     if (this.renderEnabled && this.play.beach.easels.wish) this.sketch();

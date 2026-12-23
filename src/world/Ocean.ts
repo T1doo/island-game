@@ -3,6 +3,7 @@ import type { GameAssets } from '../core/Assets';
 import { GLSL_COMMON, STIRS, allUniforms } from '../render/globals';
 import { WET_GLSL } from '../render/wet';
 import { BOX, MID, YAW } from './mangrove/plan';
+import { FLAT, LEVEL, RIM_GLSL, TIDE } from './mirror/plan';
 import { WAVES_GLSL } from './waves';
 
 /** Camera-centred ocean surface with Gerstner waves, depth colouring, shoreline foam and sky reflection. */
@@ -44,13 +45,15 @@ export class Ocean {
       uniforms: {
         ...allUniforms(),
         tNormal: { value: assets.tex.water_n }, tFoam: { value: assets.tex.foam },
-        uHulls: { value: this.hulls }, uShip: { value: new Float32Array(39) }, uShipSpeed: this.shipSpeed, uHouse: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) },
+        uTide: TIDE, uHulls: { value: this.hulls }, uShip: { value: new Float32Array(39) }, uShipSpeed: this.shipSpeed, uHouse: { value: new THREE.Vector4(1e6, 1e6, 1e6, 1e6) },
         uShallow: { value: new THREE.Color(0x35e0c8) }, uMid: { value: new THREE.Color(0x0e9fc0) }, uDeep: { value: new THREE.Color(0x05386e) },
       },
       transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
       vertexShader: /* glsl */ `
         ${GLSL_COMMON}
         ${WAVES_GLSL}
+        ${RIM_GLSL}
+        uniform float uTide;
         varying vec3 vWPos;
         varying vec3 vNrm;
         varying float vAtten;
@@ -65,6 +68,8 @@ export class Ocean {
           vec3 n;
           vec3 d = gerstner(wp.xz, uTime, vAtten, n);
           wp += d;
+          // the tide on the flat of the mirror beach
+          if (uTide > 0.0 && abs(wp.x - ${FLAT.x.toFixed(1)}) < ${(FLAT.rx * 1.8).toFixed(1)} && abs(wp.z - ${FLAT.z.toFixed(1)}) < ${(FLAT.rz * 1.8).toFixed(1)}) wp.y += ${LEVEL.rise.toFixed(2)} * uTide * (1.0 - smoothstep(1.05, 1.6, mirrorRim(wp.xz)));
           vCrest = d.y;
           vNrm = n;
           vWPos = wp;
@@ -74,6 +79,8 @@ export class Ocean {
         ${GLSL_COMMON}
         ${WET_GLSL}
         uniform vec4 uStir[${STIRS}];
+        ${RIM_GLSL}
+        uniform float uTide;
         uniform sampler2D tNormal;
         uniform sampler2D tFoam;
         uniform vec3 uShallow;
@@ -172,6 +179,7 @@ export class Ocean {
           foam += lines * (0.35 + 0.65 * ax.g) * smoothstep(0.35, 0.75, fpat + 0.25);
           // lapping edge
           float lap = smoothstep(0.55, 0.0, depth) * (0.55 + 0.45 * sin(uTime * 1.3 + off * 2.0 + fm1.b * 6.0));
+          if (uTide > 0.0 && abs(uv.x - ${FLAT.x.toFixed(1)}) < ${(FLAT.rx * 1.3).toFixed(1)} && abs(uv.y - ${FLAT.z.toFixed(1)}) < ${(FLAT.rz * 1.3).toFixed(1)}) lap *= 1.0 - 0.94 * (1.0 - smoothstep(0.92, 1.12, mirrorRim(uv))) * step(0.02, depth);      // the tide over the flat lies still
           foam += lap * smoothstep(0.25, 0.6, fpat + 0.3) * (1.0 - 0.88 * still);
           // whitecaps on steep crests in open water
           foam += smoothstep(0.62, 1.0, vCrest) * vAtten * smoothstep(0.55, 0.8, fpat) * 0.8;
