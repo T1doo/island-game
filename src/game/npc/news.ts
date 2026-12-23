@@ -38,4 +38,5 @@ export const NEWS: News[] = [
   { who: 'linnainai', after: 'moon.rabbit', line: '[想]玉兔捣药的故事，我给学生讲了四十年。|[笑]听说你在观星台，看月亮看了很久？|[点]那你也知道了，它干活的时候，最怕有人看。' },
   { who: 'shitou', after: 'egret.heard', line: '[想]听说有只白鹭，飞来听你弹琴了？|[点]红树湾那几只，见人就飞。你这曲子，弹到它心里了。' },
   { who: 'laozhong', after: 'ink.replies', line: '[摇]屏风上的小字？我只管敲钟，不懂写字。|[想]手指上这点黑？……是钟油。|[笑]钟油。' },
+  { who: 'daliu', after: 'reef.fizz', line: '[想]椰影礁上的那个 SOS，我划船去救过三回。|[摇]岛上连个人影都没有。|[笑]第三回我带了瓶汽水，第二天再去，就剩个空瓶子了。' },
 ];
