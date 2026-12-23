@@ -154,12 +154,11 @@ export class Hats implements BeachToy {
       if (this.rest === 'sand' && Math.hypot(pl.pos.x - this.spot.x, pl.pos.z - this.spot.z) > 3) this.rest = 'left'; else this.fetch();      // too far to reach from here
     }
     if (this.rest === 'left' && !this.back && !this.reach.then && Math.hypot(pl.pos.x - this.spot.x, pl.pos.z - this.spot.z) > 28) this.fetch();
-    this.move = Math.min(1, this.move + dt / (this.back ? 0.55 : 0.95));
+    this.move = Math.min(1, this.move + dt / (this.back ? 0.7 : 0.95));
     const k = this.back ? smooth(0.1, 1, this.move) : smooth(0.35, 1, this.move);
-    ch.hatNear = this.back ? k > 0.4 : k < 0.2;
     if (this.back) {
       const to = this.onHead();
-      if (to) this.arc(hat, this.from, to, k, 0.12);
+      if (to) ch.hatNear = this.doff(hat, to, this.from, 1 - k);
       if (this.move >= 1) { this.rest = 'head'; this.back = false; ch.hatOff = ch.hatNear = false; hat.obj.visible = false; ch.update(0, pl.anim, 0, 0); }
       return;
     }
@@ -167,7 +166,19 @@ export class Hats implements BeachToy {
     const start = k < 1 ? this.onHead() : null;
     if (start) this.from.copy(start);
     const to = this.rest === 'lap' ? this.onLap() : this.rest === 'peg' && this.peg ? M.compose(A.set(this.peg.x, this.peg.y, this.peg.z), Q.setFromEuler(E.set(0.12, this.peg.yaw, 0.09, 'YXZ')), S.set(1, 1, 1)) : this.onSand(this.spot, this.turn);
-    if (to) this.arc(hat, this.from, to, k, 0.16);
+    if (to) ch.hatNear = this.doff(hat, this.from, to, k);
+  }
+
+  /**
+   * Between the head and where it lies, `k` = 0 on the head: straight up off the crown first, only then away, and the same
+   * backwards. Answers whether it still sits so low that the hair has to lie flat under it: any longer and one sees a bald head.
+   */
+  private doff(h: LooseHat, head: THREE.Matrix4, place: THREE.Matrix4, k: number): boolean {
+    place.decompose(B, Q, S); head.decompose(A, R, C);
+    const up = 0.22 * smooth(0, 0.3, k) * (1 - smooth(0.4, 1, k)), away = smooth(0.18, 1, k);
+    h.obj.position.lerpVectors(A, B, away).addScaledVector(D.copy(UP).applyQuaternion(R), up);
+    h.obj.quaternion.slerpQuaternions(R, Q, away); h.obj.scale.setScalar(1); h.obj.visible = true;
+    return k < 0.3 && up < 0.05;
   }
 
   /** Somewhere on the way from one place to the other, `high` metres above the straight line. */

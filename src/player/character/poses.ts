@@ -386,6 +386,13 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
     hips: { dy: -0.04, z: -0.16, pitch: 0.12 }, sway: 0.03, spine: [0.16, 0, 0], handDir: [-0.75, 0.45, 0.5], grip: 0.5, footDir: [-0.35, -0.2, 0.9], toeIn: 0,
   });
 
+  // ---- a ladder: upright in front of the rungs, the knees come up forwards between the rails (Grasp.ladder puts hands and feet on the rungs)
+  climbing('ladder', {
+    hand: { x: 0.17, z: 0.29, low: H + 0.34, high: H + 0.8, bend: [0.4, -1, -0.25] },
+    foot: { x: 0.12, z: 0.17, low: 0.08, high: 0.54, bend: [0.16, 0.3, 1] },
+    hips: { dy: -0.02, z: -0.16, pitch: -0.05 }, sway: 0.025, spine: [0.15, 0, 0], handDir: [-0.5, 0.75, 0.45], grip: 0.85, footDir: [0.1, 0.05, 1], toeIn: 0,
+  });
+
   // ---- at the top of the tree: legs gripping, both hands working overhead
   // (one hand steadies the fruit from below, the other reaches over it, closes, twists it off its stalk and brings it down)
   const working = (up: number, turn: number, near: V3, far: V3, holdL: number, holdR: number): BodyPose => ({
@@ -571,6 +578,16 @@ export function buildPoseClips(rig: PoseRig): THREE.AnimationClip[] {
       armL: { upper: [0, -1, 0], lower: [0, 0, 1], end: [-0.2, -0.35, 0.9], grip: 0.25 }, armR: { upper: [0, -1, 0], lower: [0, 0, 1], end: [0.25, -0.2, 0.95], grip: 0.7 },
     }, { armL: { at: at(0.1, 0.73, 0.66), bend: [0.8, -0.8, -0.2] }, armR: { at: at(-0.09, 0.62, 0.52), bend: [-0.8, -0.8, -0.2] } });
     loop('gunner', 3.8, gunner(0, 0.05), gunner(0.015, -0.05));
+    // on a bicycle (see game/bike): the origin is on the ground under the saddle. Grips and pedals turn, so hands and feet are put on them again every frame
+    const cyclist = (look: number, breath: number): BodyPose => rig.reach({
+      hips: { y: 0.935 * k, pitch: 0.12 }, spine: [0.13 + breath, look * 0.4, 0], head: [-0.16, look, 0],
+      armL: { upper: [0.3, -1, 0.2], lower: [0, 0, 1], end: [-0.2, 0.1, 0.95], grip: 0.95 }, armR: { upper: [-0.3, -1, 0.2], lower: [0, 0, 1], end: [0.2, 0.1, 0.95], grip: 0.95 },
+      legL: { upper: [0.1, -0.6, 0.8], lower: [0, -1, 0], end: [0.05, -0.1, 1] }, legR: { upper: [-0.1, -0.6, 0.8], lower: [0, -1, 0], end: [-0.05, -0.1, 1] },
+    }, {
+      armL: { at: at(0.29, 1.05, 0.31), bend: [0.8, -1, -0.4] }, armR: { at: at(-0.29, 1.05, 0.31), bend: [-0.8, -1, -0.4] },
+      legL: { at: at(0.13, 0.23, 0.1), bend: [0.1, 0.4, 1] }, legR: { at: at(-0.13, 0.53, 0.12), bend: [-0.1, 0.4, 1] },
+    });
+    loop('bike', 4.2, cyclist(0.06, 0), cyclist(-0.07, 0.015));
     loop('pilot', 5.2, seated(sticks, [0.15, 0.7], 0.1), seated(sticks, [0.15, 0.7], -0.12, 0.02));
   }
 

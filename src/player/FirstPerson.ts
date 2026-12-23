@@ -17,9 +17,9 @@ export interface FirstPersonWorld {
 }
 
 /** Things that carry the player and turn with them aboard: the view turns along. (The ship does that by itself, see CameraRig.carry; in the balloon, at a gun and on an animal the body follows the view instead.) */
-const TURNS_WITH = new Set(['vehicle', 'boat', 'raft', 'river', 'sail', 'glide', 'surf', 'stoke']);
+const TURNS_WITH = new Set(['vehicle', 'bike', 'boat', 'raft', 'river', 'sail', 'glide', 'surf', 'stoke']);
 /** How much of its pitching and rolling reaches the eyes. */
-const TILT: Record<string, number> = { vehicle: 0.75, boat: 0.6, raft: 0.5, river: 0.5, slide: 0.35, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8, footplate: 0.6, stoke: 0.4 };
+const TILT: Record<string, number> = { vehicle: 0.75, bike: 0.25, boat: 0.6, raft: 0.5, river: 0.5, slide: 0.35, sail: 0.6, surf: 0.3, glide: 0.4, swing: 0.45, balloon: 0.8, helm: 0.8, gun: 0.8, footplate: 0.6, stoke: 0.4 };
 /** Where the eyes go when a pose begins: pitch (positive looks down); `back` for lying down, where the feet are the way to look. */
 const POSE_PITCH: Record<string, number> = {
   sit: 0.12, e_hug: 0.34, e_meditate: 0.4, e_belly: 0.05, e_pushup: 0.35, e_yoga: 0.05, lie: -0.12, bed: -0.12, lounge: 0.0, e_shower: 0.12, e_soak: 0.3, chair: 0.08, chairTable: 0.42, kneel: 0.55, crouch: 0.3, fishIdle: 0.16, roast: 0.2, hang: -0.25, bar: -0.12, interact: 0.2, push: 0.05, steer: 0.2, footplate: 0.02, shovel: 0.5, shovelUp: 0.5, gunner: 0.02, throw: 0,
@@ -60,13 +60,15 @@ const HANDS: Record<string, Hands> = {
   fly: { at: [0, 0.13, 0.5], by: [0.95, 0.52, 0.3], follow: 0.55, flat: 1, curl: 0.12 },
 };
 /** How far the eyes keep back from what the hands hold on to. */
-const AT_WHEEL: Record<string, number> = { bellPullL: 0.06, bellPullR: 0.06, ropeRing: 0.14, cranking: 0.12, drumming: 0.08, footplate: 0.05, shovel: 0.1, shovelUp: 0.1, steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
+const AT_WHEEL: Record<string, number> = { bellPullL: 0.06, bellPullR: 0.06, ropeRing: 0.14, cranking: 0.12, drumming: 0.08, footplate: 0.05, shovel: 0.1, shovelUp: 0.1, steer: 0.13, steerL: 0.13, steerR: 0.13, helm: 0.08, helmL: 0.08, helmR: 0.08, drive: 0.08, driveL: 0.08, driveR: 0.08, pilot: 0.06, bike: 0.06, swing: 0.1, boat: 0.14, bar: 0.34 };
 /** Acrobatics (cartwheel, backflip, handstand): the head goes round or upside down, the view does not. The eyes stay over the feet and only sink and rise with the head, and the body is out of the picture until it is the right way up again. */
 const STEADY = new Set<string>(['e_cartwheel', 'e_backflip', 'e_handstand', 'roll']);
 /** The rope gun in the right hand: held up beside the line of sight, pointing where the eyes point. */
 const GUN: [number, number, number] = [-0.17, -0.19, 0.4];
 /** The lantern in the left hand: held up ahead and to the side, so that it lights the way and does not stand in it. */
 const LAMP: [number, number, number] = [0.31, -0.05, 0.54];
+/** The umbrella in the right hand: low enough for the pole to stay at the side of the picture; its rim shows at the top. */
+const BROLLY: [number, number, number] = [-0.25, -0.29, 0.4];
 /** Movements that need another look than the one before: pitch, by the name of the animation. */
 const LOOK_AT: Record<string, number> = { bellPullL: 0.55, bellPullR: 0.55, drumming: 0.85, cranking: 0.8, ropeRing: -0.05, brush: -0.45, e_clap: 0.15, e_thumbs: 0.1, e_shrug: 0.15, e_warm: 0.35, e_beckon: 0.1, e_facepalm: 0.25, e_cry: 0.3, e_pant: 0.75, e_breathe: -0.15, e_dry: 0.3, e_stomp: 0.5, n_bow: 0.4, crack: 0.6, drink: 0.2, pitonDrive: 0.0, pick: -0.6, peel: 0.12 };
 /** Movements whose hands are off to one side: how far the eyes turn from straight ahead (radians, positive to the left). */
@@ -226,7 +228,7 @@ export class FirstPerson {
       this.turnTo(ahead, this.ride === 'boat' ? 0.3 : POSE_PITCH[pose] ?? null, 4.5);
     } else if (p.state === 'wall') this.turnTo(ahead, Math.min(this.rig.pitch, -0.16), 3.5);       // up the rock, not into it
     else if (p.state === 'tree') this.turnTo(ahead, Math.min(this.rig.pitch, -0.4), 4);
-    else if (p.state === 'ride') this.turnTo(ahead, p.anim === 'pilot' ? 0.1 : 0.2, 5);       // (low enough for the hands on the wheel)
+    else if (p.state === 'ride') this.turnTo(ahead, p.anim === 'pilot' ? 0.1 : p.anim === 'bike' ? 0.36 : 0.2, 5);       // (low enough for the hands on the wheel)
     else if (p.state === 'zip') this.turnTo(ahead, null, 6);
     else if (was === 'wall' || was === 'tree' || was === 'pose') { if (Math.abs(this.rig.pitch) > 0.3) this.turnTo(null, 0.05, 3); }
   }
@@ -270,6 +272,9 @@ export class FirstPerson {
   /** Set by the game: how much of the left arm the lantern has, 0 to 1. */
   lamp = 0;
 
+  /** Set by the game: how much of the right arm the umbrella has, 0 to 1. */
+  brolly = 0;
+
   private hands(dt: number): void {
     const p = this.player, c = p.character, rig = this.rig, m = p.touch.busy || p.towed ? AS_IS : HANDS[p.anim] ?? AS_IS, k = 1 - Math.exp(-dt * 9);
     this.at.lerp(V.fromArray(m.at), k); this.by.lerp(V.fromArray(m.by), k); this.follow += (m.follow - this.follow) * k; this.flat += ((m.flat ?? 0) - this.flat) * k;
@@ -277,7 +282,7 @@ export class FirstPerson {
     this.gun += ((this.armed && (p.state === 'ground' || p.state === 'air' || p.state === 'fly') && !/^(peel|bite|nibble|crack|drink|sip|toss)/.test(p.anim) ? 1 : 0) - this.gun) * k;
     const moved = this.at.lengthSq() + V.set(1, 1, 1).sub(this.by).lengthSq() + this.follow * this.follow;
     const stride = this.stride; this.clock += dt;
-    if (moved < 1e-4 && this.gun < 0.01 && this.lamp < 0.01 && stride.weight < 0.01) return;
+    if (moved < 1e-4 && this.gun < 0.01 && this.lamp < 0.01 && this.brolly < 0.01 && stride.weight < 0.01) return;
     const root = c.root;
     root.updateWorldMatrix(true, true);
     // flying, the body leans far forward: the hands are placed as if it did not
@@ -312,7 +317,7 @@ export class FirstPerson {
     if (stride.weight >= 0.01) {
       TURN.setFromEuler(E.set(down * 0.3, 0, 0, 'YXZ')).multiply(lag);
       for (const s of ['L', 'R'] as const) {
-        const mine = 1 - (s === 'L' ? this.lamp : this.gun), w = stride.hand(s, c.gaitPhase, rig.pitch, this.clock, V, STICK, KNUCKLES, this.hold) * mine;
+        const mine = 1 - (s === 'L' ? this.lamp : Math.max(this.gun, this.brolly)), w = stride.hand(s, c.gaitPhase, rig.pitch, this.clock, V, STICK, KNUCKLES, this.hold) * mine;
         if (!c.holds(s)) c.fingers(s, this.hold.curl, this.hold.weight * mine, this.hold.loose);
         if (w < 0.01) continue;
         V.applyQuaternion(TURN).applyQuaternion(BODY).add(EYE); STICK.applyQuaternion(TURN).applyQuaternion(BODY); KNUCKLES.applyQuaternion(TURN).applyQuaternion(BODY);
@@ -326,6 +331,7 @@ export class FirstPerson {
       STICK.set(0, 1, 0).applyQuaternion(LOOK).applyQuaternion(BODY); KNUCKLES.set(0.03, 0, 1).applyQuaternion(LOOK).applyQuaternion(BODY);
       c.reach('R', V, { stick: STICK, knuckles: KNUCKLES, weight: this.gun, bend: D.set(-0.6, -1, -0.3).applyQuaternion(BODY), idle: true });
     }
+    if (this.brolly >= 0.01) { const g = c.gaitPhase; this.umbrella(p.state === 'ground' && g === g ? Math.min(1, p.speed / 6) : 0, (g === g ? g : 0) * Math.PI * 2, down); }
     if (this.lamp >= 0.01) {
       // it goes along with the look only in part: looking down it stays out of the way, looking up it does not climb
       const g = c.gaitPhase, pace = p.state === 'ground' && g === g ? Math.min(1, p.speed / 6) : 0, a = (g === g ? g : 0) * Math.PI * 2;
@@ -334,6 +340,15 @@ export class FirstPerson {
       STICK.set(-1, 0.05, 0).applyQuaternion(TURN).applyQuaternion(BODY); KNUCKLES.set(0, 0.35, 1).normalize().applyQuaternion(TURN).applyQuaternion(BODY);
       c.reach('L', V, { stick: STICK, knuckles: KNUCKLES, weight: this.lamp, bend: D.set(0.6, -1, -0.3).applyQuaternion(BODY) });
     }
+  }
+
+  /** (part of `hands`) */
+  private umbrella(moving: number, a: number, down: number): void {
+    const p = this.player, c = p.character;
+    TURN.setFromEuler(E.set(clamp(down, -0.4, 0.5) * 0.45, clamp(wrap(this.rig.yaw + Math.PI - p.yaw), -0.7, 0.7) * 0.8, 0, 'YXZ'));
+    V.set(BROLLY[0] + Math.sin(a) * 0.01 * moving, BROLLY[1] + Math.cos(a * 2) * 0.01 * moving, BROLLY[2]).applyQuaternion(BACK).applyQuaternion(TURN).applyQuaternion(BODY).add(EYE);
+    STICK.copy(EYE).sub(V); STICK.y += 0.62; STICK.normalize(); KNUCKLES.set(0.35, 0, 1).applyQuaternion(TURN).applyQuaternion(BODY);
+    c.reach('R', V, { stick: STICK, knuckles: KNUCKLES, weight: this.brolly, bend: D.set(-0.6, -1, -0.3).applyQuaternion(BODY), idle: true });
   }
 
   /** A hand (from the eyes, in the body's frame) that is just out of the picture comes to its edge: by `w` of the way. */

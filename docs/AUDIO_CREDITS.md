@@ -90,7 +90,7 @@
 | sfx/cat | cat meow | tuberatanka | [Freesound #110011](https://freesound.org/people/tuberatanka/sounds/110011/) | CC0 |
 | sfx/cat | Cat meow | TRNGLE | [Freesound #362652](https://freesound.org/people/TRNGLE/sounds/362652/) | CC0 |
 | sfx/cat | Cat Meowing | lextrack | [Freesound #333916](https://freesound.org/people/lextrack/sounds/333916/) | CC0 |
-| sfx/purr | Cat Purr / gato ronroneando | yetcop | [Freesound #252645](https://freesound.org/people/yetcop/sounds/252645/) | CC0 |
+| sfx/purr | Cat Purring | Worldsday | [Freesound #449926](https://freesound.org/people/Worldsday/sounds/449926/) | CC0 |
 | sfx/dog | LBS_FX DOG Small Alert Bark001.wav | LittleBigSounds | [Freesound #163459](https://freesound.org/people/LittleBigSounds/sounds/163459/) | CC0 |
 | sfx/dog | Small dog bark | giddster | [Freesound #484297](https://freesound.org/people/giddster/sounds/484297/) | CC0 |
 | sfx/hen | Chicken | D4XX | [Freesound #607245](https://freesound.org/people/D4XX/sounds/607245/) | CC0 |
@@ -230,3 +230,7 @@
 - "Bossa Antigua" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
 - "Somewhere Sunny" Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0 License. https://creativecommons.org/licenses/by/4.0/
 - 钢琴（sfx/piano.mp3）：Salamander Grand Piano, Alexander Holm. Licensed under Creative Commons: By Attribution 3.0. https://creativecommons.org/licenses/by/3.0/ （取自 https://tonejs.github.io/audio/salamander/ ，剪短、转单声道、调平响度；`tools/audio/build_piano.py`）
+- 吉他和木琴（notes/guitar.mp3、notes/marimba.mp3，尤克里里最高的几个音也用到）：University of Iowa Electronic Music Studios, Musical Instrument Samples, Lawrence Fritts，可自由使用，https://theremin.music.uiowa.edu/MIS.html （切出单音、校准音高；`tools/audio/build_music.py`）
+- 尤克里里（notes/ukulele.mp3）：Freesound 用户 zhankster 的录音，CC0，[723352](https://freesound.org/s/723352/)、[723353](https://freesound.org/s/723353/)、[723355](https://freesound.org/s/723355/)、[723354](https://freesound.org/s/723354/)、[723349](https://freesound.org/s/723349/)、[723347](https://freesound.org/s/723347/)、[723350](https://freesound.org/s/723350/)（切出单音、校准音高；`tools/audio/build_music.py`）
+- 钢鼓和口琴（notes/pan.mp3、notes/harmonica.mp3）：FluidR3 GM SoundFont, Frank Wen. Licensed under Creative Commons: By Attribution 3.0. https://creativecommons.org/licenses/by/3.0/ （取自 https://github.com/gleitz/midi-js-soundfonts ，剪短、校准音高；`tools/audio/build_music.py`）
+- 能弹的曲子都是进入公有领域的民歌和古典小品，编配是本仓库原创（`src/game/music/tunes.ts`、`frets.ts`）

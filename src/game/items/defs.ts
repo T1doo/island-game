@@ -1,6 +1,6 @@
 /** Everything that can come out of a treasure chest. */
 export type ItemId =
-  | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'lantern' | 'gloves' | 'map' | 'coin'
+  | 'ropegun' | 'piton' | 'glider' | 'jetpack' | 'lantern' | 'umbrella' | 'gloves' | 'map' | 'coin'
   | 'relicCompass' | 'relicPlate' | 'relicJade' | 'relicCup' | 'relicBottle' | 'seaPearl'
   | 'keepWatch' | 'keepSpyglass' | 'keepLog' | 'keepBell' | 'keepWhistle' | 'keepLadle' | 'keepBottle' | 'keepCrystal' | 'keepLantern'
   | 'hatPirate' | 'crown' | 'lei' | 'necklace' | 'parrot' | 'shades' | 'eyepatch' | 'flower'
@@ -61,6 +61,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     blurb: '墨绿搪瓷配黄铜的老式提灯。天黑以后提着它走，脚下和身边都亮堂堂的，进山洞也一样。',
     how: '按 L 点亮，再按一次收起来。要用两只手的时候它会自己挂到腰上，坐下时就放在身边。',
     howTouch: '天黑或者进洞以后点「提灯」点亮，再点一次收起来。要用两只手的时候它会自己挂到腰上，坐下时就放在身边。',
+  },
+  umbrella: {
+    id: 'umbrella', name: '油纸伞', kind: 'gear', key: 'U',
+    blurb: '竹骨油纸，伞面画着红梅和一对燕子。撑开能挡雨也能遮阳，雨点打在上面嗒嗒地响。',
+    how: '按 U 撑开，再按一次收起来。骑自行车时也能单手撑着，从高处跳下来会飘得慢一些。要用两只手的时候它会自己收好挂在腰上。',
+    howTouch: '点「撑伞」撑开，点「收伞」收起来。骑自行车时也能单手撑着，从高处跳下来会飘得慢一些。要用两只手的时候它会自己收好挂在腰上。',
   },
   gloves: {
     id: 'gloves', name: '登山手套', kind: 'passive',
@@ -189,7 +195,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 };
 
 /** Order of the hotbar slots. */
-export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'lantern'];
+export const HOTBAR: ItemId[] = ['ropegun', 'piton', 'glider', 'jetpack', 'lantern', 'umbrella'];
 /** Finds from the bottom of the sea, in the order of their shelf. */
 export const RELICS: ItemId[] = ['relicCompass', 'relicPlate', 'relicJade', 'relicCup', 'relicBottle', 'seaPearl'];
 /** Keepsakes from the chests on land, in the order of their shelf. */
