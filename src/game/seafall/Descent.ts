@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
+import type { Contact } from '../../player/Touch';
 import { ALONG, into, OUT, out, ROPE, TOP } from '../../world/seafall/ground';
 import type { Offer } from '../Interact';
 import { makePiton } from '../items/models';
@@ -10,7 +11,7 @@ import { Walkup } from '../play/walkup';
 /** on the rope: height of the harness end, metres along the cliff off the rope's own line, how far the rock is turned towards the falls there, how far the feet are off it, and how fast each changes */
 interface Hang { y: number; side: number; turn: number; drift: number; off: number; push: number; gone: number; from: 'top' | 'foot' }
 
-const PARTS = 44, STANCE = 0.34, SIDE = 2;
+const PARTS = 44, STANCE = 0.34, OWN = 0.6, SIDE = 2;
 /** the pins in the level rock that hold the rope, and where one clips on and gets off again */
 const PINS = { u: ROPE.u, w: ROPE.w }, EDGE = { u: -26.5, w: ROPE.w };
 const YAW = Math.atan2(-OUT.x, -OUT.z), BESIDE = 0.5;
@@ -31,12 +32,14 @@ export class Descent implements Toy {
   private walk: Walkup;
   private pins = new THREE.Vector3(); private foot: { x: number; z: number; y: number };
   private feet = { L: new THREE.Vector3(), R: new THREE.Vector3() }; private planted = 0;
+  /** the way the rope runs up out of the hands */
+  private lead = new THREE.Vector3(0, 1, 0);
   private drawn = ''; private clear = 0; private lip = 0; private iron = new THREE.Group();
   private wall = new Float32Array(ROWS * COLS);
 
   constructor(private ctx: PlayCtx) {
     this.rope = ctx.models.spawnMany('ropeLine', PARTS, 0xe8792f);
-    for (const m of this.rope) { m.castShadow = false; m.frustumCulled = false; ctx.group.add(m); }
+    for (const m of this.rope) { m.castShadow = false; m.frustumCulled = false; m.material = laid(m.material as THREE.Material); ctx.group.add(m); }
     this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
     this.feel();
     this.lip = this.rock(HIGH) + 0.02;
@@ -55,6 +58,9 @@ export class Descent implements Toy {
   }
 
   get busy(): boolean { return !!this.hang; }
+  /** seen through one's own eyes; from outside the camera stands a little to the side */
+  private get own(): boolean { return this.ctx.player.character.headless; }
+  private get beside(): number { return this.own ? 0 : BESIDE; }
 
   offer(player: Player): Offer | null {
     const p = player.pos, [u, w] = into(p.x, p.z);
@@ -69,11 +75,24 @@ export class Descent implements Toy {
     this.walk.start({ x, z, yaw: YAW, y: from === 'top' ? TOP.y : this.foot.y }, () => {
       this.hang = { y: from === 'top' ? HIGH - 0.9 : this.foot.y + 0.75, side: 0, turn: 0, drift: 0, off: 0.02, push: 0, gone: 0, from };
       this.ctx.player.startPose('hang', { x, y: this.hang.y, z, yaw: YAW, lock: true });
-      this.ctx.player.touch.start({ seconds: 1e9, eyes: null, held: () => this.step() });
+      this.ctx.player.touch.start({ seconds: 1e9, eyes: null, held: () => this.step(), L: this.grip(0), R: this.grip(1) });
       this.ctx.synth.clack(x, this.hang.y + 1, z, 1.7, 0.5);
-      this.ctx.face(YAW, 0.12, BESIDE); this.seen = YAW;
+      this.ctx.face(YAW, this.own ? 0.62 : 0.12, this.beside); this.seen = YAW;
       this.planted = 0;
     });
+  }
+
+  /** Seen through one's own eyes both fists are on the rope, one above the other; seen from outside the clip does it. */
+  private grip(k: 0 | 1) {
+    return (_t: number, c: Contact): boolean => {
+      const h = this.hang, own = this.own;
+      c.weight = own ? 1 : 0; c.fist = true; c.curl = 1;
+      if (h && own) {
+        c.into.set(this.lead.x, this.lead.y, this.lead.z); c.fingers.copy(this.n).multiplyScalar(-1).addScaledVector(Y.set(this.n.z, 0, -this.n.x), k ? 0.5 : -0.5).normalize();
+        c.at.copy(HAND).addScaledVector(this.lead, k ? -0.17 - 0.05 * Math.sin(h.gone / STRIDE * Math.PI * 2) : 0.03);
+      }
+      return !!h;
+    };
   }
 
   private letGo(): void { if (this.hang) { this.hang = null; this.ctx.player.touch.stop(); } }
@@ -141,13 +160,13 @@ export class Descent implements Toy {
     const n = this.n.set(OUT.x * Math.cos(h.turn) - ALONG.x * Math.sin(h.turn), 0, OUT.z * Math.cos(h.turn) - ALONG.z * Math.sin(h.turn));
     if (Math.abs(Math.atan2(Math.sin(this.seen - yaw), Math.cos(this.seen - yaw))) > 0.2) {
       // the picture comes round with the climber, unless the player has chosen another one
-      const off = this.ctx.camYaw() - Math.PI - this.seen - BESIDE / 2;
-      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.7) this.ctx.face(yaw, undefined, BESIDE);
+      const off = this.ctx.camYaw() - Math.PI - this.seen - this.beside / 2;
+      if (Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < 0.7) this.ctx.face(yaw, undefined, this.beside);
       this.seen = yaw;
     }
     // the rock under the feet, and how it leans
     this.surface(h.y + 0.25, h.side, A); this.surface(h.y + 1.05, h.side, B); this.surface(h.y - 0.45, h.side, C);
-    const lean = clamp(Math.atan2((C.x - B.x) * n.x + (C.z - B.z) * n.z, 1.5), -0.5, 1) * Math.max(0, 1 - h.off * 0.5), away = STANCE + h.off, tip = lean * 0.72;
+    const lean = clamp(Math.atan2((C.x - B.x) * n.x + (C.z - B.z) * n.z, 1.5), -0.5, 1) * Math.max(0, 1 - h.off * 0.5), away = (this.own ? OWN : STANCE) + h.off, tip = lean * (this.own ? 0.12 : 0.72);
     const x = A.x + n.x * away, z = A.z + n.z * away, ground = w.groundAt(x, z, h.y + 0.6);
     if (h.y <= this.foot.y + 0.75 && h.y < was + 1e-6 && ground > this.foot.y - 0.8 && h.y - ground < 0.3 || h.y < this.foot.y + 0.1) { this.off(false); return; }
     const bob = free ? 0 : Math.abs(Math.sin(h.gone / STRIDE * Math.PI * 2)) * 0.012;
@@ -202,7 +221,8 @@ export class Descent implements Toy {
     this.drawn = key;
     // up to the hand that holds it, down through the harness, and what is left hangs on down the rock
     const pl = this.ctx.player, q = pl.character.root.quaternion, n = PARTS;
-    HAND.set(-0.02, 1.41, 0.25).applyQuaternion(q).add(pl.pos); BELT.set(0.02, 1.02, 0.15).applyQuaternion(q).add(pl.pos);
+    const own = this.own, thick = own ? 0.7 : 1;
+    HAND.set(-0.02, own ? 1.4 : 1.41, own ? 0.36 : 0.25).applyQuaternion(q).add(pl.pos); BELT.set(0.02, 1.02, 0.15).applyQuaternion(q).add(pl.pos);
     const hy = h ? HAND.y : LOW, [hu, hw] = into(HAND.x, HAND.z), [pu, pw] = into(BELT.x, BELT.z), edge = TOP.y + 0.05;
     // with somebody on it most of the pieces go where the rope is taut
     const split = h ? clamp(Math.round(n * (HIGH - hy) / (HIGH - LOW)), 4, n - 6) : 0;
@@ -217,9 +237,10 @@ export class Descent implements Toy {
         const t = h ? (i - split + 1) / (n - split) : i / (n - 1), y0 = h ? BELT.y : HIGH, y = lerp(y0, this.foot.y + 0.15, t), loose = h ? 1 - t : 0;
         const w = h ? lerp(ROPE.w, pw, loose ** 1.6) : ROPE.w, u = this.rock(y, w - ROPE.w) + 0.05, [x, z] = out(h ? lerp(u, Math.max(u, pu), loose ** 3) : u, w); B.set(x, y, z);
       }
+      if (h && i === split - 1) this.lead.subVectors(A, B).normalize();
       Z.subVectors(B, A); X.set(0, 1, 0).cross(Z);
       if (X.lengthSq() < 1e-8) X.set(OUT.z, 0, -OUT.x);
-      X.normalize(); Y.crossVectors(Z, X).normalize();
+      X.normalize(); Y.crossVectors(Z, X).normalize(); X.multiplyScalar(thick); Y.multiplyScalar(thick);
       if (Z.lengthSq() < 1e-6) M.copy(NONE); else M.makeBasis(X, Y, Z).setPosition(A);
       for (const m of this.rope) m.setMatrixAt(i, M);
       A.copy(B);
@@ -227,5 +248,24 @@ export class Descent implements Toy {
     for (const m of this.rope) m.instanceMatrix.needsUpdate = true;
   }
 }
+/** Kernmantle: the sheath's strands wound both ways, with a darker tracer thread, drawn on the plain line. */
+function laid(plain: THREE.Material): THREE.Material {
+  const m = plain.clone(), key = plain.customProgramCacheKey();
+  m.customProgramCacheKey = () => `${key}|laid`;
+  m.onBeforeCompile = (s, r) => {
+    plain.onBeforeCompile(s, r);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLine;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLine = vec3(position.xy, position.z * length(instanceMatrix[2].xyz));');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLine;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float turn = atan(vLine.y, vLine.x), a = turn * 4.0 + vLine.z * 230.0, b = turn * 4.0 - vLine.z * 230.0;
+        float seen = 1.0 - smoothstep(0.6, 2.4, fwidth(vLine.z) * 230.0), over = step(0.0, sin(a) * sin(b));
+        float strand = mix(abs(sin(a * 2.0)), abs(sin(b * 2.0)), over);
+        diffuseColor.rgb *= mix(0.86, 0.62 + 0.42 * strand, seen);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.03, 0.07), seen * step(0.86, sin(turn + vLine.z * 57.5)));`);
+  };
+  return m;
+}
+
 /** metres climbed for a pair of steps */
 const STRIDE = 0.9;

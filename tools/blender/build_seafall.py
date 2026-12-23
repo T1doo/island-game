@@ -190,8 +190,9 @@ def shape(p, calm=False, opened=False):
     d = smin(d, smax(e - 0.35 - 0.5 * np.maximum(L['y'] - y, 0) - 0.3 * n, y - L['y'] + 0.06 * n, 0.25), 0.4)
     # the walk ends beside the rope: level rock to stand on
     t = np.hypot(u - TOP['u'], w - TOP['w']) - TOP['r']
-    d = smin(d, smax(t - 0.5 * np.maximum(TOP['y'] - y, 0) - 0.2 * n, y - TOP['y'], 0.25), 0.4)
-    d = smax(d, -smax(t - 0.7 * np.maximum(y - TOP['y'], 0), TOP['y'] - y, 0.2), 0.3)
+    ty = TOP['y'] - 0.62 * step(9.5, 11.2, w)                                         # (sloping down to meet the path)
+    d = smin(d, smax(t - 0.5 * np.maximum(ty - y, 0) - 0.2 * n, y - ty, 0.25), 0.4)
+    d = smax(d, -smax(t - 0.7 * np.maximum(y - ty, 0), ty - y, 0.2), 0.3)
     d = smax(d, -dry, 0.45)
     for f, back, thick, half in ((FALLS[0], -26.5, 2.4, 1.9), (FALLS[1], -16.0, 3.0, 2.1), (FALLS[2], -8.4, 2.7, 2.7)):
         d = smin(d, corbel(p, f, back, thick, half), 0.5)
@@ -200,7 +201,7 @@ def shape(p, calm=False, opened=False):
         if m.any():
             d[m] = smin(d[m], f(p[m]), 0.12)
     # ---- weather: the rock parts along beds and joints, each block a little further out or in than the next
-    walk = np.minimum(np.where(np.abs(y - fw) < 0.7, dw, 9.0), np.minimum(np.where(np.abs(y - TOP['y']) < 0.6, t + 1.2, 9.0), np.where(np.abs(y - L['y']) < 0.6, e + 1.0, 9.0)))
+    walk = np.minimum(np.where(np.abs(y - fw) < 0.7, dw, 9.0), np.minimum(np.where(np.abs(y - ty) < 0.6, t + 1.2, 9.0), np.where(np.abs(y - L['y']) < 0.6, e + 1.0, 9.0)))
     rough = 0.12 + 0.88 * step(0.9, 1.7, walk)
     near = np.abs(d) < 1.6
     s, k = p[near], rough[near]
