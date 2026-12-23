@@ -100,8 +100,8 @@ export class Valley {
     for (let i = 1; i < S.length; i++) for (const t of [0, 0.5]) {
       const a = S[i - 1], b = S[i], x0 = a.x + (b.x - a.x) * t, z0 = a.z + (b.z - a.z) * t, dx = a.dx + (b.dx - a.dx) * t, dz = a.dz + (b.dz - a.dz) * t, y = a.y + (b.y - a.y) * t;
       for (let k = 0; k <= ACROSS; k++) {
-        const o = (k / ACROSS * 2 - 1) * (a.half - 0.03), x = x0 - dz * o, z = z0 + dx * o, q = this.thick(x, z), edge = Math.abs(k / ACROSS * 2 - 1);
-        pos.push(x, Math.max(y - 0.12, this.world.groundAt(x, z, y + 0.6)) + 0.02, z); nor.push(0, 1, 0);
+        const o = (k / ACROSS * 2 - 1) * (a.half - 0.2), x = x0 - dz * o, z = z0 + dx * o, q = this.thick(x, z), edge = Math.abs(k / ACROSS * 2 - 1);
+        pos.push(x, Math.min(y + 0.14, Math.max(y - 0.12, this.world.groundAt(x, z, y + 0.25))) + 0.02, z); nor.push(0, 1, 0);
         tone(c, q.gold, noise(x, z, 3, 47)); col.push(c.r, c.g, c.b);
         cov.push(q.much * (0.1 + 0.42 * edge ** 3) * (0.5 + noise(x, z, 2.2, 53)), 0.32 + 0.6 * q.much);
       }

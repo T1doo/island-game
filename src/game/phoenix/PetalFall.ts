@@ -5,7 +5,7 @@ import type { Valley } from '../../world/phoenix/Valley';
 import type { PlayCtx } from '../play/kit';
 
 /** How many petals can be under way at once, how near the crowns they fall from must be, and how long one lies before it is gone. */
-const MANY = 280, NEAR = 36, LIE = 5;
+const MANY = 900, NEAR = 20, LIE = 5;
 const REDS = [0xf0431e, 0xff6a35, 0xe8391c, 0xff8a4a, 0xf0431e, 0xffa070], GOLDS = [0xffc61c, 0xffdc4e, 0xf5ad0e];
 
 /** One petal of a flame tree, white, to be given its colour: like a spoon, seen from both sides. */
@@ -15,10 +15,10 @@ function petal(): THREE.BufferGeometry {
   return b.build();
 }
 
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), SPOT = { x: 0, z: 0 };
 
-/** What flutters right before the eyes would fill the picture: it is let shrink away there. */
-const near = (cam: THREE.Vector3, p: THREE.Vector3): number => THREE.MathUtils.smoothstep(cam.distanceToSquared(p), 0.12, 0.7);
+/** What flutters right before the eyes would fill the picture: it is let shrink away there. Those further off are drawn larger, or they would be lost against the leaves. */
+const seen = (cam: THREE.Vector3, p: THREE.Vector3): number => { const q = cam.distanceToSquared(p); return THREE.MathUtils.smoothstep(q, 0.12, 0.7) * (1 + 2.2 * THREE.MathUtils.smoothstep(q, 5, 110)); };
 
 /** Petals in the air over 凤凰花谷: a few on a calm day, clouds of them in a gust, and whatever is thrown up or shaken loose. They land, lie a while and are gone. */
 export class PetalFall {
@@ -41,7 +41,7 @@ export class PetalFall {
     if (this.n >= MANY) return;
     const o = this.n * 12, d = this.d, kind = Math.random() < gold ? GOLDS : REDS;
     d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = vx; d[o + 4] = vy; d[o + 5] = vz; d[o + 6] = Math.random() * 6.3; d[o + 7] = Math.random() * 6.3; d[o + 8] = 0.85 + Math.random() * 0.45; d[o + 9] = -1e3; d[o + 10] = -1; d[o + 11] = 0;
-    C.set(kind[Math.floor(Math.random() * kind.length)]).toArray(this.color, this.n * 3);
+    C.set(kind[Math.floor(Math.random() * kind.length)]).multiplyScalar(1.35).toArray(this.color, this.n * 3);
     this.n++;
     this.paint = true;
   }
@@ -62,6 +62,17 @@ export class PetalFall {
     for (let i = 0; i < count; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * wide; this.add(x + Math.cos(a) * r, y + Math.random() * 1.2, z + Math.sin(a) * r, 0, -0.3, 0, gold); }
   }
 
+  /** A spot under one of the crowns, from which the wind carries a petal to where one is looking: the best of five taken at random. */
+  private from(cam: THREE.Vector3, wx: number, wz: number): Valley['crowns'][number] {
+    const e = this.ctx.camera.matrixWorld.elements, tx = cam.x - e[8] * 8 - wx * 2.6, tz = cam.z - e[10] * 8 - wz * 2.6;
+    let best = this.crowns[0], d = Infinity;
+    for (let i = 0; i < 5; i++) {
+      const c = this.crowns[Math.floor(Math.random() * this.crowns.length)], a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * c.r * 0.92, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, q = (x - tx) ** 2 + (z - tz) ** 2;
+      if (q < d) { d = q; best = c; SPOT.x = x; SPOT.z = z; }
+    }
+    return best;
+  }
+
   private drop(i: number): void {
     const l = --this.n;
     if (i !== l) { this.d.copyWithin(i * 12, l * 12, l * 12 + 12); this.color.copyWithin(i * 3, l * 3, l * 3 + 3); }
@@ -70,25 +81,25 @@ export class PetalFall {
 
   update(dt: number, time: number): void {
     const cam = this.ctx.camera.position, wind = G.uWind.value, gust = THREE.MathUtils.smoothstep(wind.y, 0.36, 0.62);
+    const wx = wind.x * (0.5 + 2.1 * wind.y), wz = wind.z * (0.5 + 2.1 * wind.y);
     this.valley.blow(dt, wind.y);
     if ((this.look -= dt) <= 0) {
       this.look = 0.7;
       this.crowns = this.valley.group.visible ? this.valley.crowns.filter((c) => Math.hypot(c.x - cam.x, c.z - cam.z) < NEAR + c.r) : [];
     }
     if (this.crowns.length) {
-      this.due = Math.min(6, this.due + dt * (Math.min(this.crowns.length, 8) / 8) * (4.5 + 55 * gust));
+      this.due = Math.min(6, this.due + dt * (Math.min(this.crowns.length, 8) / 8) * (6 + 150 * gust));
       while (this.due >= 1) {
         this.due--;
-        const c = this.crowns[Math.floor(Math.random() * this.crowns.length)], a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * c.r * 0.92;
-        if (this.n < MANY - 60) this.add(c.x + Math.cos(a) * r, c.y + Math.random() * 1.4, c.z + Math.sin(a) * r, 0, -0.3, 0, c.gold);      // (sixty are kept back for a handful)
+        const c = this.from(cam, wx, wz);
+        if (this.n < MANY - 60) this.add(SPOT.x, c.y + Math.random() * 1.4, SPOT.z, 0, -0.3, 0, c.gold);      // (sixty are kept back for a handful)
       }
     }
     const { d, n } = this;
     if (!n) { if (this.meshes[0]?.visible) for (const m of this.meshes) m.visible = false; return; }
-    const wx = wind.x * (0.5 + 2.1 * wind.y), wz = wind.z * (0.5 + 2.1 * wind.y);
     for (let i = this.n - 1; i >= 0; i--) {
       const o = i * 12;
-      if (d[o + 10] >= 0) { d[o + 10] += dt; if (d[o + 10] > LIE + d[o + 7]) this.drop(i); continue; }
+      if (d[o + 10] >= 0) { d[o + 10] += dt * (1 + 2.5 * gust); if (d[o + 10] > LIE + d[o + 7]) this.drop(i); continue; }
       if ((d[o + 11] -= dt) <= 0) { const w = this.ctx.world; d[o + 9] = w.groundAt(d[o], d[o + 2], d[o + 1] + 0.2) + 0.012; d[o + 11] = d[o + 1] - d[o + 9] > 2 ? 0.8 : 0.16; }
       // they tumble: now flat and slow, now on edge and faster, and slip to one side
       const f = d[o + 7] + time * (2.3 + 0.7 * d[o + 8]), k = 1 - Math.exp(-dt * 2.3);
@@ -99,7 +110,7 @@ export class PetalFall {
     for (let i = 0; i < this.n; i++) {
       const o = i * 12, lies = d[o + 10] >= 0, f = d[o + 7] + time * (2.3 + 0.7 * d[o + 8]);
       if (lies) E.set(0.1 * Math.sin(d[o + 7] * 5), d[o + 6], 0.1 * Math.cos(d[o + 7] * 3), 'YXZ'); else E.set(Math.sin(f) * 0.95, d[o + 6], Math.cos(f * 0.83) * 0.95, 'YXZ');
-      M.compose(P.set(d[o], d[o + 1], d[o + 2]), Q.setFromEuler(E), S.setScalar(d[o + 8] * near(cam, P) * (lies ? 1 - THREE.MathUtils.smoothstep(d[o + 10], LIE + d[o + 7] - 1.2, LIE + d[o + 7]) : 1)));
+      M.compose(P.set(d[o], d[o + 1], d[o + 2]), Q.setFromEuler(E), S.setScalar(d[o + 8] * seen(cam, P) * (lies ? 1 - THREE.MathUtils.smoothstep(d[o + 10], LIE + d[o + 7] - 1.2, LIE + d[o + 7]) : 1)));
       for (const m of this.meshes) m.setMatrixAt(i, M);
     }
     for (const m of this.meshes) {
