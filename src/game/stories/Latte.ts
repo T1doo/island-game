@@ -90,7 +90,7 @@ export class Latte implements Story {
     if (p.step === 'cups') return { text: `阿哲的拉花，他自己已经看不出像什么了。去咖啡馆坐下点杯拿铁，看见什么就说什么。${['', '还有两杯。', '还有最后一杯。'][p.got.length] ?? ''}`, at };
     return { text: this.ripe(p) ? '过了一夜，阿哲的新拉花应该练成了。去咖啡馆看看。' : '阿哲要把自己关在咖啡馆里练一晚上。明天再去看他。', at };
   }
-  past(p: Progress): string { return `咖啡馆的菜单上多了一杯“${p.pick}”，名字是我取的。阿哲再也不画天鹅了。`; }
+  past(p: Progress): string { return `咖啡馆的菜单上多了一杯“${p.pick}”，名字是我取的。阿哲说，天鹅先放一放。`; }
 
   update(dt: number): void {
     if (this.then && (this.wait -= dt) <= 0) { const f = this.then; this.then = null; f(); }

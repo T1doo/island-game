@@ -17,6 +17,7 @@ import { NEWS } from '../../src/game/npc/news';
 import { PEOPLE } from '../../src/game/npc/people';
 import { SKY_LINES } from '../../src/game/npc/weatherLines';
 import { keyOf, spoken } from '../../src/game/npc/Voices';
+import { spokenHere } from '../../src/game/stories/tales';
 import { MENUS } from '../../src/game/dining/menus';
 
 const out: Record<string, Record<string, string>> = {};
@@ -38,6 +39,7 @@ for (const l of [HEARD, AGAIN, AFTER]) add('ayin', l);
 for (const l of [STAY, THERE]) add('miduo', l);
 for (const l of [ASK, WAITING, RIGHT, ...TASKS]) add(CUPS_WHO, l);
 add(LATTE.who, LATTE.line);
+for (const [who, line] of spokenHere()) add(who, line);
 /** which menus are served in a building */
 const SERVES: Record<string, string[]> = { rest: ['rest', 'bar'], cafe: ['cafe'], hotel: ['hotel', 'bar'], surf: ['surfbar'] };
 for (const p of PEOPLE) {
