@@ -17,6 +17,7 @@ export const VIEWS = {
   pottery: [292, 29, 7, 3.4, { at: [222, 100], y: 10.95 }],
   stationHamlet: [80, 17, 5, 2.2, { at: [246, 257.6], train: 0 }], stationTea: [120, 19, 5, 2.2, { train: 1 }], stationSurf: [84, 20, 6, 2, { train: 2 }],
   cableTop: [250, 21, 5.4, 3.0, { at: [170, -190.5], y: 103.05, cable: true }], cableLow: [62, 18, 4.4, 2.9, { at: [400, -105.5], y: 7.35, cable: true }],
+  seaFall: [108, 47, 9, 14.5, { at: [255, -301], y: 0 }], seaFallTop: [84, 13, 4.6, 0.7, { at: [243, -283.5], y: 47 }],
   mangrove: [60, 11, 2.5, 1.2, { at: [425.3, -159.9], y: 0 }],
   kitchenGarden: [318, 14, 3.9, 0.9, { at: [261.5, 25.5], y: 19.4 }],
   turtleBeach: [228, 13.5, 3.6, 1.9, { at: [434.2, 257.6], y: 1.9 }],

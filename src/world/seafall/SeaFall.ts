@@ -68,9 +68,8 @@ export class SeaFall {
     dressing.place('springRocks', sx, sz, Math.atan2(OUT.x, OUT.z), { y: this.springLevel(), scale: SPRING.scale, solid: 'mesh', far: 260 });
   }
 
-  /** What people have added: the pins and the coil of the fixed rope, benches, the stone with the name. */
+  /** What people have added: ropes for those who climb, benches, the stone with the name. */
   private furnish(dressing: Dressing, rests: RestSpot[]): void {
-    for (const s of [-0.16, 0.16]) { const [x, z] = out(ROPE.u, ROPE.w + s); dressing.place('piton', x, z, Math.atan2(OUT.x, OUT.z), { y: TOP.y - 0.02, scale: 1.3, far: 60 }); }
     const [cx, cz] = out(ROPE.u - 1.3, ROPE.w + 1.5);
     dressing.place('ropeCoils', cx, cz, 0.9, { y: TOP.y - 0.03, solid: 'low', far: 90 });
     for (const b of BENCHES) {

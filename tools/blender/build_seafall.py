@@ -276,13 +276,21 @@ for j in range(int((cz.min() + HALF) / CELL), int((cz.max() + HALF) / CELL) + 1)
 print(len(cut), 'cuts', f'{time.time() - t0:.0f} s', flush=True)
 # ------------------------------------------------------------------ the net
 D, org = field(sdf, LO, HI, STEP)
+# the hollows cut into each other leave sills of stone thin as a shell hanging over the floors down here: away with them
+for w in range(D.shape[0]):
+    for u in range(max(0, int((-7.0 - org[2]) / STEP)), D.shape[2]):
+        c = D[w, :int((5.6 - org[1]) / STEP), u]
+        e = np.flatnonzero(np.diff((c < 0).astype(int)))
+        for a, b in zip(e, e[1:]):
+            if c[b] < 0 and (b - a) * STEP < 0.62 and D[w, b + 1, u] > 0:
+                D[w, a + 1:b + 1, u] = 0.05
 V, F = net(D, org, STEP)
 print('net', len(V), 'points', len(F), 'quads', f'{time.time() - t0:.0f} s', flush=True)
 WX, WZ = world(V[:, 0], V[:, 2])
 LOWER = LAND.copy()
 for k, y in cut:
     LOWER.flat[k] = y
-hid = (V[:, 1] < land(WX, WZ, LOWER) - np.where(V[:, 2] > 3, 1.5, 0.4)) | (V[:, 1] < -2.0)      # (on the beach the run-off digs deeper still)
+hid = (V[:, 1] < land(WX, WZ, LOWER) - np.where(V[:, 2] > -5, 1.5, 0.7)) | (V[:, 1] < -2.0)      # (on the beach the pool and its run-off dig deeper still)
 if 'why' in sys.argv:
     for y in range(-2, 60, 4):
         m = (V[:, 1] >= y) & (V[:, 1] < y + 4)
@@ -403,16 +411,6 @@ def bedline(line, over=1.2):
     return [[round(float(q[0]), 2), round(float(q[1]), 2), round(float(v), 2), round(float(q[3]), 2)] for q, v in zip(o, y)]
 
 
-# where the rope lies: coming in from the sea at every half metre of height
-rope = []
-for y in np.arange(47.0, 2.0, -0.5):
-    u = 12.0
-    for _ in range(400):
-        v = float(sdf(np.array([[PLAN['rope']['w'], y, u]]))[0])
-        if v < 0.01 or u < -31:
-            break
-        u -= max(v * 0.9, 0.004)
-    rope.append([round(float(y), 2), round(u, 2)])
 # damp places where ferns and moss find a hold: height, and how steep it is there
 rng = np.random.default_rng(12)
 k = rng.permutation(len(V))
@@ -435,6 +433,6 @@ for q in np.where(ok)[0]:
     if rng.uniform() > 0.12 + 0.88 * wet[q]:
         continue
     ferns.append([round(float(a), 2) for a in (*v[q], *n[q], wet[q])])
-json.dump({'cut': cut, 'beds': beds, 'brook': bedline(PLAN['brook']), 'outlet': bedline(PLAN['outlet'][:4]), 'rope': rope, 'ferns': ferns},
+json.dump({'cut': cut, 'beds': beds, 'brook': bedline(PLAN['brook']), 'outlet': bedline(PLAN['outlet'][:4]), 'ferns': ferns},
           open(os.path.join(ROOT, 'src', 'world', 'seafall', 'shape.json') if len(sys.argv) < 2 else OUT.replace('.glb', '.json'), 'w'), separators=(',', ':'))
 print('exported', os.path.getsize(OUT) // 1024, 'KB', len(cut), 'cuts', len(ferns), 'ferns', f'{time.time() - t0:.0f} s')

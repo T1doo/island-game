@@ -331,7 +331,7 @@ export class Waterworks {
       skins.push(this.skin(this.over(from, rows), 10));
       veils.push(...this.veils(at, rows, i === 2 ? [[-0.6, 0.5, 0.26, 0], [0.55, 0.56, 0.32, 0.05], [-0.1, 0.66, 0.5, 0.02], [0.98, 0.3, 0.08, 0.2], [-1.02, 0.28, 0.05, 0.12]] : [[-0.5, 0.52, 0.24, 0], [0.5, 0.5, 0.3, 0.05], [1, 0.28, 0.06, 0.16]]));
       this.basin(pool, new THREE.Vector4(land.x, land.z, f.width * 0.42, i === 2 ? 5.5 : 3));
-      this.mist(land, at, [60, 60, 170][i], [0.42, 0.42, 0.72][i], 0.7);
+      this.mist(land, at, [60, 60, 170][i], [0.42, 0.42, 0.72][i], 0.38);
       this.splash(land, at, [110, 110, 260][i], [0.5, 0.5, 0.75][i], 11.4);
     });
     // out of the lowest pool over its sill, down to the sand and through it into the sea
@@ -652,9 +652,9 @@ export class Waterworks {
           vec3 col = sprayLight(0.9); col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.5);
           ${bow ? /* glsl */ `
           // with the sun behind whoever looks, a bow stands in the drops
-          float turn = degrees(acos(clamp(dot(normalize(vC + vX * o.x - vY * o.y - uCamPos), -uSunDir), -1.0, 1.0))), b = (turn - 39.6) / 3.0;
+          float turn = degrees(acos(clamp(dot(normalize(vC + vX * o.x - vY * o.y - uCamPos), -uSunDir), -1.0, 1.0))), b = (turn - 40.0) / 1.7;
           vec3 hue = clamp(vec3(1.5 - abs(b - 1.05) * 2.2, 1.5 - abs(b - 0.55) * 3.2, 1.5 - abs(b - 0.12) * 3.4), 0.0, 1.0);
-          col += hue * uSunColor * ${bow.toFixed(2)} * smoothstep(0.0, 0.12, uSunDir.y) * step(-0.4, b) * step(b, 1.8);` : ''}
+          col += hue * uSunColor * ${bow.toFixed(2)} * smoothstep(0.0, 0.12, uSunDir.y) * smoothstep(5.0, 20.0, distance(vC, uCamPos)) * step(-0.4, b) * step(b, 1.8);` : ''}
           gl_FragColor = vec4(col, a * vA * 0.055);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

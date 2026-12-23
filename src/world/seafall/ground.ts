@@ -6,7 +6,7 @@ import SHAPE from './shape.json';
  * 海崖瀑布 on the north-east coast: where everything lies, and what the ground needs for it. All numbers are in plan.json, in
  * the cliff's own axes: u out to sea, w along the shore towards the hot springs. tools/blender/build_seafall.py builds the rock
  * from it and writes back what the game has to know of the rock (shape.json): how far the island's ground goes down to stay
- * under it, the beds of the pools and streams, where a rope lies on it and where ferns find a hold.
+ * under it, the beds of the pools and streams, where ferns find a hold.
  */
 export interface FallPlan { u: number; w: number; y: number; width: number; /** how fast the water leaves the edge */ v: number }
 export interface PoolPlan { id: string; u: number; w: number; ru: number; rw: number; y: number; deep: number }
@@ -25,7 +25,7 @@ export const OUTLET_BED = SHAPE.outlet as number[][];
 /** The way round behind the last curtain: u, w, height. */
 export const WAY = PLAN.way as unknown as readonly P3[];
 /** Level rock at the top, where the path ends and the rope begins (its pins at ROPE.u); and the ledge where the boobies live. */
-export const TOP = PLAN.top, LEDGE = PLAN.ledge, SPRING = PLAN.spring, ROPE = { u: -27.1, w: PLAN.rope.w, line: SHAPE.rope as [number, number][] };
+export const TOP = PLAN.top, LEDGE = PLAN.ledge, SPRING = PLAN.spring, ROPE = { u: -27.1, w: PLAN.rope.w };
 
 /** From the cliff's axes to the island's, and back. */
 export const out = (u: number, w: number): [number, number] => [AXES.x + u * AXES.out[0] + w * AXES.along[0], AXES.z + u * AXES.out[1] + w * AXES.along[1]];

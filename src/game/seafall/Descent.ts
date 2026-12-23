@@ -3,27 +3,21 @@ import type { Input } from '../../core/Input';
 import type { Player } from '../../player/Player';
 import { ALONG, into, OUT, out, ROPE, TOP } from '../../world/seafall/ground';
 import type { Offer } from '../Interact';
+import { makePiton } from '../items/models';
 import { seat, type PlayCtx, type Toy } from '../play/kit';
 import { Walkup } from '../play/walkup';
 
 /** on the rope: height of the harness end, metres along the cliff off the rope's own line, how far the rock is turned towards the falls there, how far the feet are off it, and how fast each changes */
 interface Hang { y: number; side: number; turn: number; drift: number; off: number; push: number; gone: number; from: 'top' | 'foot' }
 
-const PARTS = 44, STANCE = 0.34, SIDE = 2.6;
+const PARTS = 44, STANCE = 0.34, SIDE = 2;
 /** the pins in the level rock that hold the rope, and where one clips on and gets off again */
 const PINS = { u: ROPE.u, w: ROPE.w }, EDGE = { u: -26.5, w: ROPE.w };
 const YAW = Math.atan2(-OUT.x, -OUT.z), BESIDE = 0.5;
-const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4(), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
-const IN = new THREE.Vector3(-OUT.x, 0, -OUT.z);
+const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), HAND = new THREE.Vector3(), BELT = new THREE.Vector3(), M = new THREE.Matrix4(), NONE = new THREE.Matrix4().makeScale(0, 0, 0);
 const { clamp, lerp } = THREE.MathUtils;
-/** heights in falling order */
-const LINE = ROPE.line.map(([y, u]) => [y, u]).sort((a, b) => b[0] - a[0]).filter(([y, u]) => u > EDGE.u && y >= 3.5), HIGH = LINE[0][0], LOW = LINE[LINE.length - 1][0];
-
-/** How far out the rock stands at a height, along the line of the rope. */
-function rock(y: number): number {
-  const f = clamp((HIGH - y) / 0.5, 0, LINE.length - 1.001), i = Math.floor(f);
-  return lerp(LINE[i][1], LINE[i + 1][1], f - i);
-}
+/** the rock as it was felt: heights from LOW up, places along the cliff from -WIDE to WIDE off the rope's line */
+const LOW = 3, HIGH = 46, DY = 0.25, WIDE = 3, DW = 0.25, ROWS = Math.round((TOP.y - LOW) / DY) + 1, COLS = Math.round(2 * WIDE / DW) + 1;
 
 /**
  * The fixed rope beside the sea-cliff waterfall: clip on at the top and walk down the rock backwards, step by step, or
@@ -32,23 +26,32 @@ function rock(y: number): number {
 export class Descent implements Toy {
   private hang: Hang | null = null;
   /** away from the rock, where one hangs, and the way the camera was last asked to look */
-  private n = new THREE.Vector3().copy(IN).negate(); private seen = YAW;
+  private n = new THREE.Vector3(OUT.x, 0, OUT.z); private seen = YAW;
   private rope: THREE.InstancedMesh[];
   private walk: Walkup;
   private pins = new THREE.Vector3(); private foot: { x: number; z: number; y: number };
   private feet = { L: new THREE.Vector3(), R: new THREE.Vector3() }; private planted = 0;
-  private drawn = '';
+  private drawn = ''; private clear = 0; private lip = 0; private iron = new THREE.Group();
+  private wall = new Float32Array(ROWS * COLS);
 
   constructor(private ctx: PlayCtx) {
     this.rope = ctx.models.spawnMany('ropeLine', PARTS, 0xe8792f);
     for (const m of this.rope) { m.castShadow = false; m.frustumCulled = false; ctx.group.add(m); }
     this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
-    // here and there the hillside itself stands further out than the modelled rock
-    for (const l of LINE) { const [x, z] = out(l[1] + 4, ROPE.w), far = this.hill(x, l[0], z, 4); l[1] += 4 - far; }
+    this.feel();
+    this.lip = this.rock(HIGH) + 0.02;
     const [px, pz] = out(PINS.u, PINS.w);
     this.pins.set(px, TOP.y + 0.1, pz);
-    const [fx, fz] = out(rock(LOW) + 0.9, ROPE.w);
-    this.foot = { x: fx, z: fz, y: ctx.world.groundAt(fx, fz, LOW + 1.2) };
+    // two pins in the level rock, leaning back against the pull
+    for (const s of [-0.13, 0.13]) {
+      const p = makePiton(), [x, z] = out(PINS.u - 0.05, PINS.w + s);
+      p.position.set(x, TOP.y - 0.01, z); p.rotation.set(-1.2, Math.atan2(-OUT.x, -OUT.z), 0, 'YXZ'); this.iron.add(p);
+    }
+    ctx.group.add(this.iron);
+    // the foot of the wall is hollow: one stands clear of what juts out above
+    this.clear = Math.max(...[3.5, 4.5, 5.5, 6.5, 7.5, 8.5].map((y) => this.rock(y))) + 0.95;
+    const [fx, fz] = out(this.clear, ROPE.w);
+    this.foot = { x: fx, z: fz, y: ctx.world.groundAt(fx, fz, LOW) };
   }
 
   get busy(): boolean { return !!this.hang; }
@@ -80,24 +83,27 @@ export class Descent implements Toy {
     if (h) hint(`绳降中 · 离地 ${Math.max(0, Math.round(h.y - this.foot.y))} 米 · W S 收放绳 · A D 横移 · 空格 蹬壁`);
   }
 
-  /** How far it is from a point to the hillside, straight in, at most `max`. */
-  private hill(x: number, y: number, z: number, max: number): number {
-    const w = this.ctx.world;
-    let a = 0;
-    while (a < max && w.terrainAt(x + IN.x * (a + 0.4), z + IN.z * (a + 0.4)) < y) a += 0.4;
-    if (a >= max) return max;
-    let b = a + 0.4;
-    for (let i = 0; i < 5; i++) { const m = (a + b) / 2; if (w.terrainAt(x + IN.x * m, z + IN.z * m) < y) a = m; else b = m; }
-    return b;
+  /** Goes over the rock and the hillside once, column by column, and notes how far out the wall stands at every height. Whatever juts out counts for all that lies under it. */
+  private feel(): void {
+    const w = this.ctx.world, STEP = 0.12;
+    for (let c = 0; c < COLS; c++) {
+      let r = 0, was = -9;
+      for (let u = 1.5; r < ROWS && u > -34; u -= STEP) {
+        const [x, z] = out(u, ROPE.w - WIDE + c * DW), y = w.groundAt(x, z, 70);
+        for (; r < ROWS && LOW + r * DY < y; r++) this.wall[r * COLS + c] = u + STEP * (y - was > 1 ? 0.5 : (y - LOW - r * DY) / Math.max(0.01, y - was));
+        was = y;
+      }
+      for (; r < ROWS; r++) this.wall[r * COLS + c] = -34;
+    }
   }
 
-  /** The rock at a height, `side` metres along the cliff from the rope: felt for from out at sea, or taken from the line where nothing is felt. */
-  private surface(y: number, side: number, to: THREE.Vector3): THREE.Vector3 {
-    const u = rock(y), [x, z] = out(u + 2.2, ROPE.w + side);
-    to.set(x, y, z);
-    const far = Math.min(this.ctx.player.touch.feel(to, IN, 5), this.hill(x, y, z, 5));
-    return to.addScaledVector(IN, far < 4.95 ? far : 2.2);
+  /** How far out the rock stands at a height, `side` metres along the cliff from the line of the rope. */
+  private rock(y: number, side = 0): number {
+    const a = clamp((y - LOW) / DY, 0, ROWS - 1.001), b = clamp((side + WIDE) / DW, 0, COLS - 1.001), i = Math.floor(a), k = Math.floor(b), t = this.wall, o = i * COLS + k;
+    return lerp(lerp(t[o], t[o + 1], b - k), lerp(t[o + COLS], t[o + COLS + 1], b - k), a - i);
   }
+
+  private surface(y: number, side: number, to: THREE.Vector3): THREE.Vector3 { const [x, z] = out(this.rock(y, side), ROPE.w + side); return to.set(x, y, z); }
 
   update(dt: number, _time: number, input: Input | null): void {
     const pl = this.ctx.player;
@@ -128,9 +134,10 @@ export class Descent implements Toy {
     h.gone += Math.abs(h.y - was) + Math.abs(h.drift) * dt * 0.6;
     if (h.y > HIGH - 0.6) { this.off(true); return; }
     // which way the rock faces here: one hangs square to it
-    this.surface(h.y + 0.6, h.side - 0.5, A); this.surface(h.y + 0.6, h.side + 0.5, B);
-    const slant = Math.atan((B.x - A.x) * OUT.x + (B.z - A.z) * OUT.z);
-    h.turn += (clamp(slant, -1.1, 1.1) - h.turn) * (1 - Math.exp(-dt * 3.5));
+    this.surface(h.y + 0.6, h.side - 0.9, A); this.surface(h.y + 0.6, h.side + 0.9, B);
+    // (not yet at the top, where the brook runs in its bed close by)
+    const slant = THREE.MathUtils.smoothstep(HIGH - h.y, 2, 6) * Math.atan(((B.x - A.x) * OUT.x + (B.z - A.z) * OUT.z) / 1.8);
+    h.turn += (clamp(slant, -0.8, 0.8) - h.turn) * (1 - Math.exp(-dt * 2.2));
     const n = this.n.set(OUT.x * Math.cos(h.turn) - ALONG.x * Math.sin(h.turn), 0, OUT.z * Math.cos(h.turn) - ALONG.z * Math.sin(h.turn));
     if (Math.abs(Math.atan2(Math.sin(this.seen - yaw), Math.cos(this.seen - yaw))) > 0.2) {
       // the picture comes round with the climber, unless the player has chosen another one
@@ -155,8 +162,8 @@ export class Descent implements Toy {
     this.letGo();
     if (top) { const [x, z] = out(EDGE.u, EDGE.w); pl.endPose(x, z, this.ctx.world.groundAt(x, z, TOP.y + 0.5)); }
     else {
-      const [x0, z0] = out(rock(this.foot.y + 0.6) + 0.95, ROPE.w + h.side), y = this.ctx.world.groundAt(x0, z0, h.y + 0.9);
-      if (y > this.foot.y - 0.7) pl.endPose(x0, z0, y); else pl.endPose(this.foot.x, this.foot.z, this.foot.y);
+      const [x0, z0] = out(this.clear, ROPE.w + h.side), y = this.ctx.world.groundAt(x0, z0, this.foot.y + 0.9);
+      if (Math.abs(y - this.foot.y) < 0.7) pl.endPose(x0, z0, y); else pl.endPose(this.foot.x, this.foot.z, this.foot.y);
     }
     if (!whole) return;
     const n = this.ctx.store.add(top ? 'seafall.up' : 'seafall.down');
@@ -188,22 +195,27 @@ export class Descent implements Toy {
   private draw(): void {
     const cam = this.ctx.camera.position, near = Math.hypot(cam.x - this.pins.x, cam.z - this.pins.z) < 190, h = this.hang;
     for (const m of this.rope) m.visible = near;
+    this.iron.visible = cam.distanceTo(this.pins) < 45;
     if (!near) return;
     const key = h ? 'on' : 'still';
     if (key === 'still' && this.drawn === key) return;
     this.drawn = key;
-    const p = this.ctx.player.pos, [pu, pw] = into(p.x, p.z), hy = h ? h.y + 0.98 : LOW, n = PARTS;
+    // up to the hand that holds it, down through the harness, and what is left hangs on down the rock
+    const pl = this.ctx.player, q = pl.character.root.quaternion, n = PARTS;
+    HAND.set(-0.02, 1.41, 0.25).applyQuaternion(q).add(pl.pos); BELT.set(0.02, 1.02, 0.15).applyQuaternion(q).add(pl.pos);
+    const hy = h ? HAND.y : LOW, [hu, hw] = into(HAND.x, HAND.z), [pu, pw] = into(BELT.x, BELT.z), edge = TOP.y + 0.05;
     // with somebody on it most of the pieces go where the rope is taut
-    const split = h ? clamp(Math.round(n * (HIGH - hy) / (HIGH - LOW)), 3, n - 6) : 0;
+    const split = h ? clamp(Math.round(n * (HIGH - hy) / (HIGH - LOW)), 4, n - 6) : 0;
     A.copy(this.pins);
     for (let i = 0; i < n; i++) {
-      if (i === 0) { const [x, z] = out(LINE[0][1] + 0.05, ROPE.w); B.set(x, TOP.y + 0.05, z); }
+      if (i === 0) { const [x, z] = out(this.lip + 0.05, ROPE.w); B.set(x, edge, z); }
+      else if (h && i === split - 1) B.copy(BELT);
       else if (h && i < split) {
-        const t = (i + 1) / split, y = lerp(HIGH, hy, t), taut = lerp(LINE[0][1], pu + 0.04, t);
-        const [x, z] = out(Math.max(rock(y) + 0.05, taut), lerp(ROPE.w, pw, t)); B.set(x, y, z);
+        const t = i / (split - 2), y = lerp(edge, hy, t), taut = lerp(this.lip + 0.05, hu, t);
+        const w = lerp(ROPE.w, hw, t), [x, z] = out(t < 0.94 ? Math.max(this.rock(y, w - ROPE.w) + 0.05, taut) : taut, w); B.set(x, y, z);
       } else {
-        const t = h ? (i - split + 1) / (n - split) : i / (n - 1), y0 = h ? hy : HIGH, y = lerp(y0, this.foot.y + 0.15, t), loose = h ? 1 - t : 0;
-        const u = rock(y) + 0.05, [x, z] = out(h ? lerp(u, Math.max(u, pu), loose ** 3) : u, h ? lerp(ROPE.w, pw, loose) : ROPE.w); B.set(x, y, z);
+        const t = h ? (i - split + 1) / (n - split) : i / (n - 1), y0 = h ? BELT.y : HIGH, y = lerp(y0, this.foot.y + 0.15, t), loose = h ? 1 - t : 0;
+        const w = h ? lerp(ROPE.w, pw, loose ** 1.6) : ROPE.w, u = this.rock(y, w - ROPE.w) + 0.05, [x, z] = out(h ? lerp(u, Math.max(u, pu), loose ** 3) : u, w); B.set(x, y, z);
       }
       Z.subVectors(B, A); X.set(0, 1, 0).cross(Z);
       if (X.lengthSq() < 1e-8) X.set(OUT.z, 0, -OUT.x);

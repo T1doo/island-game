@@ -121,6 +121,9 @@ export class BoobyMover extends Walker {
   shake = 0; nod = 0;
   private beat = 0; private open = 0;
 
+  /** Where the tip of its beak is in the world. */
+  beak(out: THREE.Vector3): THREE.Vector3 { return this.pose.toWorld(this.pose.point(this.j.head, this.mouth, out)); }
+
   protected move(dt: number, v: number, w: number): void {
     super.move(dt, v, w);
     const { pose, j, mood: k, time: t, seed } = this, q = pose.q, fly = k.fly, ground = 1 - fly, sky = k.spread * ground;

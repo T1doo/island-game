@@ -11,9 +11,10 @@ import { into, LEDGE, out } from '../../world/seafall/ground';
 import type { Offer } from '../Interact';
 import type { PlayCtx, Toy } from '../play/kit';
 import { Walkup } from '../play/walkup';
+import { Gift } from './Gift';
 
 type Foot = 0 | 1;
-type Errand = 'stand' | 'walk' | 'show' | 'stretch' | 'doze' | 'dance' | 'away';
+type Errand = 'stand' | 'walk' | 'show' | 'stretch' | 'doze' | 'dance' | 'away' | 'bring';
 interface Bird {
   m: BoobyMover; seed: number; scale: number;
   /** its own places on the ledge, u and w; it changes between them now and then */
@@ -65,9 +66,10 @@ export class Boobies implements Toy {
   private walk: Walkup; private rhythm = new Rhythm();
   private spray = new Spray(150, true); private wet = -1e9;
   private loading = false; private still = 0; private spoke = 0; private stick = 0; private held = 0;
-  private middle: THREE.Vector3;
+  private middle: THREE.Vector3; private gift: Gift; private calm = 0;
 
-  constructor(private ctx: PlayCtx) {
+  constructor(private ctx: PlayCtx, day: () => number) {
+    this.gift = new Gift(ctx, day);
     this.walk = new Walkup(ctx.player, (x, z, y) => ctx.world.groundAt(x, z, y));
     ctx.group.add(this.kind.near, this.kind.far, this.spray.mesh);
     this.spray.mesh.visible = false; this.spray.mesh.frustumCulled = false;
@@ -76,7 +78,9 @@ export class Boobies implements Toy {
   }
 
   /** While somebody dances with them they have the player. */
-  get busy(): boolean { return !!this.lesson; }
+  get busy(): boolean { return !!this.lesson || this.gift.busy; }
+  /** Only while it is a dance. */
+  get dancing(): boolean { return !!this.lesson; }
 
   private make(): void {
     const skel = this.kind.skel!;
@@ -90,8 +94,9 @@ export class Boobies implements Toy {
   }
 
   offer(player: Player): Offer | null {
-    const lead = this.birds[0];
-    if (!lead || this.lesson || this.walk.busy || Math.abs(player.pos.y - lead.y) > 1 || lead.near > 3.4) return null;
+    const lead = this.birds[0], gift = this.gift.offer(player);
+    if (gift) return gift;
+    if (!lead || lead.does === 'bring' || this.gift.busy || this.lesson || this.walk.busy || Math.abs(player.pos.y - lead.y) > 1 || lead.near > 3.4) return null;
     return { text: '学蓝脚鲣鸟跳舞', act: () => this.begin(lead) };
   }
 
@@ -186,6 +191,7 @@ export class Boobies implements Toy {
     if (pl.state === 'pose') pl.endPose(pl.pos.x, pl.pos.z);
     if (!whole) return;
     const n = this.ctx.store.add('seafall.dance');
+    this.gift.done();
     this.ctx.notify(n === 1 ? '你学会了蓝脚鲣鸟的求偶舞，整个石台都在为你展翅' : `又跳完一支鲣鸟舞 · 第 ${n} 次`);
   }
 
@@ -196,7 +202,8 @@ export class Boobies implements Toy {
   update(dt: number, _time: number, input: Input | null): void {
     const cam = this.ctx.camera.position, far = cam.distanceTo(this.middle), pl = this.ctx.player;
     this.walk.update(dt);
-    if (far > SEEN + 60) { if (this.kind.near.visible || this.kind.far.visible) { this.kind.begin(); this.kind.end(); } return; }
+    this.gift.update(dt);
+    if (far > SEEN + 60) { if (this.gift.thing) this.gift.drop(); if (this.kind.near.visible || this.kind.far.visible) { this.kind.begin(); this.kind.end(); } return; }
     if (!this.loading) { this.loading = true; void this.kind.load().catch((e) => console.warn('[booby]', e)); }
     if (!this.kind.skel) return;
     if (!this.birds.length) this.make();
@@ -235,12 +242,20 @@ export class Boobies implements Toy {
     else if (b.does === 'away') {
       const [x, z] = this.edge(b.x - dx / d * 1.2, b.z - dz / d * 1.2); gx = x; gz = z; pace = 1;
     } else if (b.does === 'walk') { [gx, gz] = out(...b.spots[b.at]); pace = 0.34; }
+    else if (b.does === 'bring') [gx, gz, pace] = this.bring(b, d, dx, dz, dt);
     else if (b.does === 'show') {
       const u = t - b.since, i = Math.floor(u / BEAT);
       if (i < b.feet.length) m.raise[b.feet[i]] = lifted(u - i * BEAT); else b.until = t;
     } else if (b.does === 'stretch') { w.spread = t - b.since < 1.7 ? 1 : 0; }
     else if (b.does === 'doze') { w.oneLeg = 1; w.sleep = close && d < 4 ? 0 : 0.8; }
-    if (lead && !lesson && this.still > 1.6 && d < 3.2 && b.does !== 'show' && this.still - this.held > 6) { this.held = this.still; this.show(b, [0, 1, 0, 1]); this.voice(b, 0.6); }
+    if (lead && b.does !== 'bring') {
+      if (this.gift.thing && !this.gift.lying) this.gift.drop();          // frightened off, or nobody waited for it
+    }
+    if (lead && !lesson && b.does !== 'bring') {
+      this.calm = level && d < 4.2 && !hasty(this.ctx.player) ? this.calm + dt : 0;
+      if (this.calm > 1.2 && this.gift.due && !this.rhythm.on) { this.gift.take(); b.does = 'bring'; b.until = t + 16; b.since = 0; }
+    }
+    if (lead && !lesson && b.does !== 'bring' && this.still > 1.6 && d < 3.2 && b.does !== 'show' && this.still - this.held > 6) { this.held = this.still; this.show(b, [0, 1, 0, 1]); this.voice(b, 0.6); }
     if (this.still === 0) this.held = 0;
 
     // ---- on its feet
@@ -248,6 +263,7 @@ export class Boobies implements Toy {
     let want = b.face, v = 0;
     if (pace && gap > 0.08) { want = Math.atan2(gx - b.x, gz - b.z); v = Math.abs(angle(want - b.yaw)) < 0.9 ? Math.min(pace, gap * 2) : 0; }
     else if (b.does === 'walk') b.until = t;
+    if (b.does === 'bring' && !v && gap <= 0.08) want = Math.atan2(dx, dz);
     // off the player's toes and off each other
     if (level && d < 0.62 && d > 1e-3) { const [x, z] = this.edge(b.x - dx / d * (0.62 - d), b.z - dz / d * (0.62 - d)); b.x = x; b.z = z; }
     for (const o of this.birds) if (o !== b) { const ex = b.x - o.x, ez = b.z - o.z, e = Math.hypot(ex, ez); if (e < 0.5 && e > 1e-3) { b.x += ex / e * (0.5 - e) * dt * 3; b.z += ez / e * (0.5 - e) * dt * 3; } }
@@ -257,10 +273,23 @@ export class Boobies implements Toy {
     m.v = v / b.scale; m.w = step;
     m.pose.place.set(b.x, b.y, b.z); m.pose.turn.setFromEuler(E.set(0, b.yaw, 0)); m.pose.scale = b.scale;
     m.update(dt);
+    if (b.does === 'bring' && this.gift.thing && b.since < LAID) this.gift.carry(m.beak(P), b.yaw);
     if (t >= b.until && !(lesson && lead)) this.next(b, t);
   }
   private quiet = 0;
   private voiceless(t: number): boolean { if (t < this.quiet && this.quiet - t < 3) return false; this.quiet = t + 1.2; return true; }
+
+  /** With something in its beak up to the player's feet, there it is laid down, and then: wings out, beak to the sky. `since` counts from the moment it stands there. */
+  private bring(b: Bird, d: number, dx: number, dz: number, dt: number): [number, number, number] {
+    const w = b.m.want;
+    if (b.since === 0 && d > 1.15) { const [x, z] = this.edge(b.x + dx / d * (d - 1.05), b.z + dz / d * (d - 1.05)); if (Math.hypot(x - b.x, z - b.z) > 0.1) return [x, z, 0.42]; }
+    const was = b.since; b.since += dt; b.face = Math.atan2(dx, dz); b.m.look = null;
+    w.eat = b.since > 0.4 && b.since < LAID + 0.25 ? 1 : 0;
+    if (was < LAID && b.since >= LAID) { this.gift.lay(b.x + Math.sin(b.yaw) * 0.36, b.z + Math.cos(b.yaw) * 0.36, b.y); b.until = b.m.time + 4.5; }
+    if (b.since > LAID + 0.8) w.spread = b.since < LAID + 2.8 ? 1 : 0;
+    if (was < LAID + 1 && b.since >= LAID + 1) this.voice(b, 1);
+    return [b.x, b.z, 0];
+  }
 
   /** A place on the ledge, never over its edge or into the wall. */
   private edge(x: number, z: number): [number, number] { const [u, w] = into(x, z); return out(clamp(u, -0.4, 4.3), clamp(w, -17.6, -11.4)); }
@@ -341,4 +370,7 @@ export class Boobies implements Toy {
     this.ctx.audio.playAt(k > 0.7 ? 'splash_mid' : 'splash_small', x, 0, z, 0.3 + 0.4 * k, 10, 120);
   }
 }
+/** seconds from standing before the player until the present lies there */
+const LAID = 1.5;
+const hasty = (p: Player): boolean => p.state !== 'ground' || p.speed > 2.2;
 const DIVE: [number, number] = [26.5, 0.5];
