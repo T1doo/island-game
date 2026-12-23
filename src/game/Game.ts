@@ -140,6 +140,7 @@ import { WindLookout } from '../world/WindLookout';
 import { applyBasalt } from '../world/basalt';
 import { BasaltCoast } from '../world/BasaltCoast';
 import { Harbor } from '../world/Harbor';
+import { HaulBeach } from '../world/HaulBeach';
 import { Heliport } from '../world/Heliport';
 import { BikeStands } from '../world/BikeStands';
 import { SandPages } from '../world/SandPages';
@@ -430,7 +431,7 @@ export class Game {
     for (const s of this.isles.signs) this.signposts.add(s.id, s.x, s.z, s.arms, s.y);
     const wind = new WindLookout(this.world, this.sites, this.landmarks);
     this.basalt = new BasaltCoast(this.world, this.sites);                // the columns, solid, with nothing growing between them
-    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks);
+    const harbor = new Harbor(this.world, this.route, this.sites, this.landmarks), haulBeach = new HaulBeach(this.world);
     const heliport = new Heliport(this.world, this.sites, this.landmarks);
     this.railway = new Railway(this.world, this.sites, this.landmarks);                   // the little train's track, trestle and stations
     this.tea = new TeaHill(this.world, this.route, this.landmarks);
@@ -485,7 +486,7 @@ export class Game {
     this.scene.add(this.dolphins.group);
     this.scene.add(new Swash(this.world, assets).mesh);       // waves running up the sand of the bay
     this.signposts.build(this.dressing);
-    harbor.build(this.dressing);
+    harbor.build(this.dressing); haulBeach.build(this.dressing);
     heliport.build(this.dressing);
     bikeStands.build(this.dressing);
     sandPages.build(this.dressing);
@@ -784,7 +785,7 @@ export class Game {
       this.scene.add(this.play.group);
       this.lantern.boat = () => this.play.boats.ridden;
       this.play.turtles.light = () => this.lantern.on;
-      this.play.fishing.pantry = this.pantry;
+      this.play.fishing.pantry = this.play.bigNet.pantry = this.pantry;
       this.play.beach.gull.meal = () => ({ eating: this.snacks.tempting, share: this.snacks.share() });
       this.play.beach.easels.keep = (picture) => { void this.photo.keep(picture); };
       this.roast = new Roast({
@@ -840,7 +841,8 @@ export class Game {
       this.play.study.finger = () => this.npcs.byId('laozhong')?.character.bone('index_03_r') ?? null;
       this.play.piano.onOwn = (notes) => this.npcs.recital.heard(notes);
       this.villas.dressers.push(async (v) => { if (v.site.id === 'cafe') this.npcs.sitting.furnish(v); });
-      this.interact.providers.unshift((pl) => this.npcs.offer(pl));
+      this.play.bigNet.crew = this.npcs;
+      this.interact.providers.unshift((pl) => this.play.bigNet.first(pl), (pl) => this.npcs.offer(pl));
       this.talk = new Talk({
         world: this.world, player: this.player, npcs: this.npcs, touch: mobile || this.touch.active, persist: !params.has('fresh'),
         hour: () => this.sky.time, bag: this.pantry, happened: (what) => this.play.store.get(what), count: (what) => this.play.store.add(what), extra: (n) => [...(n.def.id === 'huolang' && this.trade.isHere ? [{ kind: 'do' as const, text: '看看你的货', act: () => { this.talk.end(true); this.trade.openShop(); } }] : []), ...this.stories.chips(n)], sizzle: (n) => this.play.synth.sizzle(n.pos.x, n.pos.y + 1, n.pos.z, 1), service: () => this.play.sundries.offer(this.player, this.time),
