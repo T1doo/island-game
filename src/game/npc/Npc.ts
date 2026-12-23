@@ -66,6 +66,8 @@ export class Npc {
   speaking = false;
   /** something particular they are doing just now instead of what the hour asks for: they stay with it until it is taken away */
   cue: { clip: string; hold?: readonly ThingId[] } | null = null;
+  /** what they are at while they talk with the player about it: a sheet of paper looked through (stories/Song.ts) */
+  prop: { clip: string; hold: readonly ThingId[] } | null = null;
   /** part of something that is being played out (stories/Scene.ts): not to be spoken to */
   staged = false;
   /** something that moves has them with it (the driver of the train): where they stand on it, and what their hands are on once the body is posed */
@@ -672,7 +674,8 @@ export class Npc {
         const k = Math.floor(this.talkStep / 5.2) % list.length;
         anim = list[k];
       }
-      if (this.gesture.left > 0) { anim = this.gesture.clip; }
+      if (this.prop && still) { anim = this.prop.clip; held = this.prop.hold; }
+      else if (this.gesture.left > 0) { anim = this.gesture.clip; }
     } else if (this.mode === 'walk') anim = this.gesture.clip;
     else if (this.mode === 'stay' || (this.mode === 'settle' && act.sit && this.glide > 0.35)) {
       const s = act.steps[this.mode === 'stay' ? this.step : 0];

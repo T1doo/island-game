@@ -38,7 +38,7 @@ export class Scene {
     const all = new Map<string, Npc>();
     for (const id of cast) { const n = this.npcs.byId(id); if (!n || n.hidden || n.away || n.talking) return false; all.set(id, n); }
     this.npcs.hushAll();
-    for (const n of all.values()) { n.staged = true; n.cue = { clip: 'idle' }; n.lookAt = null; this.npcs.met(n); }
+    for (const n of all.values()) { n.staged = true; const first = beats[0].pose?.[n.def.id]; n.cue = !first ? { clip: 'idle' } : typeof first === 'string' ? { clip: first } : first; n.lookAt = null; this.npcs.met(n); }
     // the first words are fetched while they still get into place
     for (const b of beats) if (b.who && b.say) this.npcs.voices.prepare(b.who, b.say);
     this.now = { cast: all, beats, at, reach, over };

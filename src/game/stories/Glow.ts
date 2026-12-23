@@ -1,6 +1,7 @@
 import type { Player } from '../../player/Player';
 import type { Chip } from '../../ui/TalkPanel';
 import type { Offer } from '../Interact';
+import { G } from '../../render/globals';
 import { flat, type Progress, type Story, type StoryCtx } from './kit';
 import type { Stories } from './Stories';
 import { GLOW } from './tales';
@@ -13,6 +14,8 @@ export class Glow implements Story {
   readonly id = 'glow';
   readonly first = 'wait';
   private at: '' | 'bench' | 'front' = '';
+  /** he has got there */
+  private lit = false;
   private tick = 0; private rest = 0;
   private front: { x: number; z: number };
 
@@ -48,7 +51,17 @@ export class Glow implements Story {
   }
   past(): string { return '海亮的那一夜，陈伯讲完了他最后一个故事。那盏老船灯，现在归我了。'; }
 
+  /** Where he stands the whole sea lights up, further and further out; it fades once they have gone. */
+  private sea(dt: number, on: boolean): void {
+    const s = G.uShoal.value;
+    if (!on && s.w === 0) return;
+    if (s.w === 0) s.set(this.front.x, this.front.z + 6, 5, 0);
+    s.w = Math.min(1, Math.max(0, s.w + dt * (on ? 0.25 : -0.12)));
+    s.z = Math.min(120, s.z + dt * (3 + s.z * 0.07));
+  }
+
   update(dt: number, p: Progress): void {
+    this.sea(dt, this.at === 'front' && this.shining && (this.lit ||= this.ctx.npcs.byId('chenbo')?.doing === 'gaze'));
     this.rest -= dt;
     if ((this.tick -= dt) > 0 || this.ctx.scene.on) return;
     this.tick = 0.5;
@@ -74,7 +87,7 @@ export class Glow implements Story {
   }
   private go(): void {
     if (!this.at) return;
-    this.at = '';
+    this.at = ''; this.lit = false;
     this.ctx.npcs.dismiss('chenbo');
   }
 
@@ -99,6 +112,7 @@ export class Glow implements Story {
 
   /** Until the player has gone he stays and looks. */
   later(dt: number): void {
+    this.sea(dt, this.at === 'front' && this.shining);
     if (!this.at || (this.tick -= dt) > 0) return;
     this.tick = 1;
     const n = this.ctx.npcs.byId('chenbo');

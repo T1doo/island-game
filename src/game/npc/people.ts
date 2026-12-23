@@ -93,6 +93,8 @@ export const ACTS = {
   /** New Year's nights: eyes on the sky over the bay; the bell keeper waits for midnight */
   gaze: { ...STAND, steps: [{ a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 5 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_akimbo', t: 4 }] },
   vigil: { ...STAND, steps: [{ a: 'n_behind', t: 12 }, { a: 'n_lookUp', t: 8.6 }] },
+  /** 小棠 by the fire, once 阿音 has said it (stories/Song.ts) */
+  jam: { ...STAND, steps: [{ a: 'n_shake', t: 13.4, hold: ['shaker'] }, { a: 'n_groove', t: 11.52 }, { a: 'n_laugh', t: 1.8 }] },
   /** 陈伯, with something to give away (stories/Glow.ts) */
   lamp: { listen: 'n_staff', talk: ['n_staff'], keep: ['mastLamp'], steps: [{ a: 'n_staff', t: 20, hold: ['mastLamp'] }] },
   desk: { ...COUNTER, steps: [{ a: 'n_listen', t: 13.6 }, { a: 'n_arrange', t: 8.2 }, { a: 'n_counter', t: 10.4 }, { a: 'n_stretch', t: 8.2 }, { a: 'n_listen', t: 6.8 }] },
@@ -167,6 +169,7 @@ export const PEOPLE: Person[] = [
     id: 'tang',
     dances: ['dance_hula', 'dance', 'dance_seaweed', 'dance_disco', 'dance_shuffle'],
     look: { ...plain, body: 'female', skin: 1, eyes: 'hazel', hair: 'Hair_Pony', hairColor: '#8c4a2b', top: 'Top_Crop', topColor: '#7fd0c4', topAccent: '#f6f1e7', topPattern: 'dots', bottom: 'Bottom_Skirt', bottomColor: '#f6f1e7', bottomAccent: '#e8799a', swimColor: '#e8799a', shoes: 'Shoes_Sandals', shoesColor: '#f2c84b', flower: true, flowerColor: '#e8799a' },
+    has: ['sheet'],
     day: [{ h: 7.6, at: 'stall:drinks', do: 'mix' }, { h: 18.6, at: 'fire:dance', do: 'dance' }, { h: 22.6, at: 'home:hut', do: 'inside' }],
   },
   {

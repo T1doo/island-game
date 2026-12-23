@@ -94,6 +94,7 @@ import { Glow } from './stories/Glow';
 import { Lagoon } from './stories/Lagoon';
 import { Ring } from './stories/Ring';
 import { Print } from './stories/Print';
+import { Song } from './stories/Song';
 import { Scene } from './stories/Scene';
 import { Stories } from './stories/Stories';
 import { TableCamera } from './dining/TableCamera';
@@ -1015,14 +1016,15 @@ export class Game {
   }
 
   /** 居民的心愿 (src/game/stories). */
+  private song!: Song;
   private tales(mobile: boolean, persist: boolean): Stories {
     const { play, npcs, talk } = this;
     const stories = new Stories({
       ...play.ctx, weather: this.weather, npcs, scene: new Scene(npcs, this.player), print: new Print(), touch: mobile || this.touch.active,
-      tell: (said, line, only, typed) => talk.tell(said, line, only, typed), leave: () => talk.end(true), talk: (who) => { const n = npcs.byId(who); if (n) talk.start(n); },
+      tell: (said, line, only, typed) => talk.tell(said, line, only, typed), leave: () => talk.end(true), talk: (who) => { const n = npcs.byId(who); if (n) talk.start(n); }, inside: () => this.first.on && !talk.isOpen,
     }, persist, (id) => talk.met(id));
     stories.add(new Ring(stories.ctx, stories, (...a) => play.fireworks.launch(...a)));
-    stories.add(new Glow(stories.ctx, stories));
+    stories.add(new Glow(stories.ctx, stories), this.song = new Song(stories.ctx, stories));
     return stories;
   }
 
@@ -1475,7 +1477,7 @@ export class Game {
     this.sea.rides.hold();
     this.photo.body(dt);
     this.gear.follow(dt, this.time);
-    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy);
+    this.lantern.update(dt, this.time, this.first.ride, this.first.on && !seen && !this.parlour.busy, this.build.active || this.player.touch.busy || this.parlour.busy || !!this.play.archery.busy || this.song.carrying);
     this.play.update(dt, this.time, hands);
     this.roast.update(dt, this.time, hands);
     this.echo.update(dt);

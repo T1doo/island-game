@@ -95,7 +95,6 @@ export const THINGS = {
   /** the stories of the residents (tools/blender/scenery_tales.py) */
   mastLamp: { model: 'taleLamp', place: { on: 'fistR', level: true }, when: '!tale.glow' },
   sheet: { model: 'taleSheet', place: { on: 'fistL' }, small: true },
-  threeDays: { model: 'taleDrink', place: { on: 'palmL', level: true }, small: true },
   /** 小林 and 小雅, once he has asked */
   ringPlain: { model: 'ringPlain', make: () => band(false), place: { on: 'finger' }, small: true, when: 'tale.ring' },
   ringStone: { model: 'ringStone', make: () => band(true), place: { on: 'finger' }, small: true, when: 'tale.ring' },

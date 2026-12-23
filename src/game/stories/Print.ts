@@ -17,7 +17,7 @@ export class Print {
     this.box.replaceChildren(what, ...(words ? [em] : []));
     this.box.classList.toggle('sheet', sheet);
     this.left = seconds;
-    requestAnimationFrame(() => this.box.classList.add('on'));
+    requestAnimationFrame(() => { if (this.left > 0) this.box.classList.add('on'); });
   }
   close(): void { this.left = 0; this.box.classList.remove('on'); }
   update(dt: number): void { if (this.left > 0 && (this.left -= dt) <= 0) this.close(); }

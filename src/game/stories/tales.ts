@@ -190,7 +190,7 @@ export function* spokenHere(): Generator<[who: string, line: string]> {
   for (const l of [RING.more, RING.which, RING.chosen]) yield ['xiaolin', l];
   yield ['xiaoya', RING.coming];
   for (const l of [...Object.values(LIGHTS).map((x) => x.line), LAGOON.again, LAGOON.full, LAGOON.done]) yield ['miduo', l];
-  for (const l of [GLOW.up, GLOW.gift]) yield ['chenbo', l];
+  for (const l of [GLOW.up, GLOW.gift, GLOW.thanks]) yield ['chenbo', l];
   yield ['yuer', TUNNEL.secret];
   for (const l of [TUNNEL.yes, TUNNEL.meet, TUNNEL.go]) yield ['doudou', l];
   for (const [, who, l] of TUNNEL.way) yield [who, l];

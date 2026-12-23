@@ -38,6 +38,8 @@ export interface StoryCtx extends PlayCtx {
   /** over with the conversation, without a goodbye */
   leave: () => void;
   touch: boolean;
+  /** the picture is seen through the player's own eyes */
+  inside: () => boolean;
 }
 
 /** One of the stories: what can be said to whom, what the journal has about it, and what goes on out on the island. */

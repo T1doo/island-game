@@ -54,6 +54,8 @@ export const G = {
   /** west and north edge of that map, its size, and the height it counts from */
   uRoofBox: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** the last places where something stirred the glowing sea: x, z, age in seconds, strength */
+  /** where the whole sea shines, not only what breaks or is stirred: middle (x, z), how far out, how strongly (stories/Glow.ts) */
+  uShoal: { value: new THREE.Vector4(0, 0, 1, 0) },
   uStir: { value: new Float32Array(STIRS * 4) },
   /** the player's chest: buildings open a see-through hole between the camera and this point */
   uFocus: { value: new THREE.Vector3(0, -1e4, 0) },
