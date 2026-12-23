@@ -458,7 +458,7 @@ export class Route {
     };
     const wood: FoliageOpts = { kind: 'tri-wood', windAmp: 0, barkTex: assets.tex.wood_c, barkNormal: assets.tex.wood_n, barkScale: 1.05 };
     const plain: FoliageOpts = { kind: 'solid', windAmp: 0 };
-    const cloth: FoliageOpts = { kind: 'frond', windAmp: 0.9 };
+    const cloth: FoliageOpts = { kind: 'frond', cloth: true, windAmp: 0.9 };
     adopt(planks, this.swaying(makePropMaterial(wood)), this.swaying(makeDepthMaterial(wood)));
     adopt(ropes, this.swaying(makePropMaterial(plain)), this.swaying(makeDepthMaterial(plain)));
     adopt(fixed, woodMat, woodDepth);

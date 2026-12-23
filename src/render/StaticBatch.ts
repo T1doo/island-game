@@ -121,7 +121,7 @@ export function layoutOf(g: THREE.BufferGeometry, keep: readonly string[] | null
 }
 
 /** The same shape with its attributes in one common format, whatever the pack stored them in: normals and colours take 8 bytes each. */
-function packed(g: THREE.BufferGeometry, keep: readonly string[] | null): THREE.BufferGeometry {
+export function packed(g: THREE.BufferGeometry, keep: readonly string[] | null): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   out.setIndex(g.index); out.boundingSphere = g.boundingSphere; out.boundingBox = g.boundingBox;
   for (const [name, a] of Object.entries(g.attributes)) {
