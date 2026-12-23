@@ -15,6 +15,7 @@
 | 越野车、直升机、快艇 | `tools/blender/build_vehicles.py` 用 Blender Python 脚本生成，外形原创；引擎声和汽车喇叭是 CC0 录音（见下面的音频素材），`src/game/vehicles/sound.ts` 让它们随油门变调 |
 | 金刚鹦鹉（红色、蓝黄两种） | `tools/fauna/macaw.py` 用 Blender Python 脚本逐片羽毛生成 |
 | 食物、钓具、16 种鱼、岩钉、绳索枪、滑翔伞、喷气背包、饰品、金币、小柴和小猫的项圈、迷你喷气背包和游泳圈，以及它们的贴图和背包图标 | `tools/held/` 用 Blender Python 脚本建模、绘制并烘焙 |
+| 吉他、尤克里里、木琴、钢鼓、琴架和琴槌 | `tools/held/strings.py`、`tools/held/tuned.py` 用 Blender Python 脚本建模和烘焙；音色是录音，见下面的音频素材 |
 | 角色的衣服、帽子、墨镜、花饰、凉拖 | `tools/characters/build_characters.py` 用 Blender Python 脚本从身体表面裁剪、建模 |
 | 布料印花、草帽编织、眼睛配色等角色贴图 | `tools/characters/make_textures.py` 生成 |
 | 爬树、攀岩、坐下、躺下、挥手、欢呼等动作 | `src/player/character/poses.ts` 用代码编写 |
@@ -170,7 +171,7 @@
 | [霞鹜文楷（LXGW WenKai）Medium](https://github.com/lxgw/LxgwWenKai) | 启动画面的文字（`tools/splash/build.py` 裁成子集） | LXGW | SIL Open Font License 1.1 |
 | [马善政毛笔楷书（Ma Shan Zheng）](https://fonts.google.com/specimen/Ma+Shan+Zheng) | 区域名、标题；牌坊、匾额、对联和里程碑上的字 | 马善政 | SIL Open Font License 1.1 |
 | [霞鹜文楷 TC（LXGW WenKai TC）](https://fonts.google.com/specimen/LXGW+WenKai+TC) | 瞭望塔门楼上的字 | LXGW | SIL Open Font License 1.1 |
-| [芝麻行书（Zhi Mang Xing）](https://fonts.google.com/specimen/Zhi+Mang+Xing) | 登山步道和峰顶石头上的题字（只画进贴图，不随游戏分发字体文件） | Wei Zhimang | SIL Open Font License 1.1 |
+| [芝麻行书（Zhi Mang Xing）](https://fonts.google.com/specimen/Zhi+Mang+Xing) | 登山步道和峰顶石头上的题字（只画进贴图，不随游戏分发字体文件）；书屋里的小字（只有几个字的轮廓） | Wei Zhimang | SIL Open Font License 1.1 |
 | [站酷小薇体（ZCOOL XiaoWei）](https://fonts.google.com/specimen/ZCOOL+XiaoWei) | 足球馆海报和广告牌上的小字（只画进贴图，不随游戏分发字体文件） | 站酷 | SIL Open Font License 1.1 |
 
 ## 音频素材

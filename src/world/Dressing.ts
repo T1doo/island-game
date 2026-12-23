@@ -46,7 +46,7 @@ const AS_DRAWN = new Set([
 /** Metres from which the far model of a set piece is drawn, if it has one. */
 const FAR = 24;
 /** The same for things that are large and seen whole from further away. */
-const FAR_OF: Record<string, number> = { farmArbour: 42, orangeTree: 34, mangoTree: 36, lycheeTree: 34, treeHouse: 75, treeDeck: 75, poolDeck: 70, poolTree: 80, raftLanding: 60, raftStage: 60, watchtower: 60, climbShelter: 45, strawButt: 32, slideRail: 45, gourdFrame: 45, strawBank: 45, archeryShed: 45, lakeJetty: 45, brookBridge: 40, waterSlide: 60, railHamlet: 70, railTea: 70, railSurf: 70, railTower: 70, railCoal: 40, cableHall: 70, cableTop: 45, cableLow: 45, cableTowerA: 70, cableTowerB: 70, cableTowerC: 70, mangroveDock: 45, mangroveHide: 45 };
+const FAR_OF: Record<string, number> = { farmArbour: 42, orangeTree: 34, mangoTree: 36, lycheeTree: 34, treeHouse: 75, treeDeck: 75, canopyFirst: 60, canopySecond: 60, canopyThird: 70, poolDeck: 70, poolTree: 80, raftLanding: 60, raftStage: 60, watchtower: 60, climbShelter: 45, strawButt: 32, slideRail: 45, gourdFrame: 45, strawBank: 45, archeryShed: 45, lakeJetty: 45, brookBridge: 40, waterSlide: 60, railHamlet: 70, railTea: 70, railSurf: 70, railTower: 70, railCoal: 40, cableHall: 70, cableTop: 45, cableLow: 45, cableTowerA: 70, cableTowerB: 70, cableTowerC: 70, mangroveDock: 45, mangroveHide: 45 };
 const FONT = '"Noto Serif SC", "Songti SC", "STKaiti", "KaiTi", "SimSun", serif';
 
 /** Buildings whose stone parts are dressed blocks: they get the cut granite of the terraces they stand on, not the picture of a cliff. */

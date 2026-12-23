@@ -58,7 +58,10 @@ export class Observatory implements Toy {
       g.onOpen = this.host.freeMouse; g.onClose = this.host.takeMouse;
       g.onKeep = this.onKeep;
       g.onFind = (all) => { const p = this.ctx.player.pos; [1, 1.26, 1.5, ...(all ? [2, 2.52] : [])].forEach((k, i) => this.ctx.synth.later(i * 0.11, () => this.ctx.synth.ding(p.x, p.y + 1.5, p.z, k, 0.5))); if (all) this.ctx.notify('十二样都找到了，你是今晚的观星人'); };
+      g.rabbit.onKnock = (n) => { const p = this.ctx.player.pos; this.ctx.synth.clack(p.x, p.y + 1.5, p.z, 0.55 + n * 0.05, 0.3); };
+      g.rabbit.onSeen = () => { this.ctx.store.add('moon.rabbit'); };
     }
+    this.gaze.rabbit.willing = this.ctx.store.get('moon.rabbit') === 0 || Math.random() < 0.3;
     const h = this.ctx.hour(), up = (a: number, b: number) => Math.min(1, Math.max(0, (h - a) / (b - a)));
     this.gaze.open(h > 12 ? up(18.2, 19.8) : 1 - up(4.6, 6));
   }
