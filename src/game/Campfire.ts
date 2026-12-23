@@ -29,7 +29,9 @@ export class Campfire {
   /** Called when the fire is lit (true) or put out (false). */
   onChange: (lit: boolean) => void = () => {};
   private readonly light = new THREE.PointLight(0xff9440, 0, 18, 1.7);
-  private readonly uniforms = { uTime: { value: 0 }, uLevel: { value: 0 }, uDay: { value: 1 }, uThick: { value: 1 } };
+  private readonly uniforms = { uTime: { value: 0 }, uLevel: { value: 0 }, uDay: { value: 1 }, uThick: { value: 1 }, uTint: { value: new THREE.Vector4(1, 1, 1, 0) } };
+  /** Something thrown in colours the flames for a while: r, g, b and how much of it (0: a plain wood fire). */
+  get tint(): THREE.Vector4 { return this.uniforms.uTint.value; }
   /** seats somebody else (an islander) sits on are not offered */
   taken: (x: number, z: number) => boolean = () => false;
   readonly seats: { x: number; y: number; z: number }[] = [];
@@ -124,13 +126,14 @@ export class Campfire {
           vUv = uv; vSeed = aData.z;
           float grow = uLevel * (0.92 + 0.08 * sin(uTime * 3.1 + aData.z * 20.0));
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vec3 up = normalize((modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          vec3 up = (modelViewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+          float size = length(up); up /= size;      // a bigger fire: the whole group is scaled
           vec3 right = normalize(cross(up, vec3(0.0, 0.0, 1.0)));
-          mv.xyz += right * (uv.x - 0.5) * aData.x * (0.55 + 0.45 * grow) + up * uv.y * aData.y * grow;
+          mv.xyz += size * (right * (uv.x - 0.5) * aData.x * (0.55 + 0.45 * grow) + up * uv.y * aData.y * grow);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime; uniform float uLevel; varying vec2 vUv; varying float vSeed;
+        uniform float uTime; uniform float uLevel; uniform vec4 uTint; varying vec2 vUv; varying float vSeed;
         ${NOISE}
         void main() {
           float t = uTime * 1.9 + vSeed * 31.0;
@@ -150,6 +153,8 @@ export class Campfire {
           float heat = clamp(f * 1.5 + (1.0 - p.y) * 0.35, 0.0, 1.0);
           vec3 col = mix(vec3(0.9, 0.13, 0.02), vec3(1.0, 0.48, 0.07), smoothstep(0.0, 0.45, heat));
           col = mix(col, vec3(1.0, 0.86, 0.42), smoothstep(0.45, 0.95, heat));
+          // the salts of herbs burn from the tips downwards; the heart stays white hot
+          col = mix(col, mix(uTint.rgb, vec3(1.0, 0.95, 0.85), smoothstep(0.6, 1.0, heat) * 0.6), uTint.w * smoothstep(0.0, 0.3, p.y + 0.15));
           gl_FragColor = vec4(col * a * 0.5 * min(1.0, uLevel * 2.5), a);
         }`,
     });
