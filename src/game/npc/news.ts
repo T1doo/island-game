@@ -35,4 +35,5 @@ export const NEWS: News[] = [
   { who: 'yuer', after: 'door.boots', line: '[想]萤菇谷最高的那朵蘑菇底下，有一扇小门。|[笑]门口还晾着一双靴子，比我的手指头还短！' },
   { who: 'miduo', after: 'flies.drawn', line: '[想]湖上那些萤火虫会画画，你也看见了？|[笑]一笔都不用改，我可画不出来。' },
   { who: 'qinghe', after: 'maze.party', line: '[想]我有一套小茶具，昨天夜里不见了，今早又自己回来了。|[笑]洗得干干净净，壶底还沾着一片竹叶。' },
+  { who: 'linnainai', after: 'moon.rabbit', line: '[想]玉兔捣药的故事，我给学生讲了四十年。|[笑]听说你在观星台，看月亮看了很久？|[点]那你也知道了，它干活的时候，最怕有人看。' },
 ];
