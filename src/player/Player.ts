@@ -794,6 +794,8 @@ export class Player {
       // ---- vertical
       ground = climbing ? w.climbAt(p.x, p.z) : w.groundAt(p.x, p.z, p.y);
       const water2 = w.waterAt(p.x, p.z, time, p.y, this.state !== 'swim');
+      // over the lip of a waterfall the next water lies far below: one falls down to it
+      if (this.state === 'swim' && p.y > water2 + 1.5) { this.state = 'air'; this.airTime = 0; this.dive = 0; this.diveVel = 0; this.vel.y = 0; }
       if (this.state === 'swim') {
         // Diving. At the surface the dive key takes the swimmer under; once under, they stay at their depth:
         // the dive key goes down, the jump key up, and swimming forwards follows the camera up or down.

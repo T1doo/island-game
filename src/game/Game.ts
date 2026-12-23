@@ -689,7 +689,7 @@ export class Game {
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.cable.clip(o, d, this.train.clip(o, d, this.sail.clip(o, d, this.build.clipCamera(o, d, this.isles.house.clip(o, d, this.villas.clipCamera(o, d, max)))))));
-    this.rig.sight = (o, d, max) => this.world.sight(o, d, max);
+    this.rig.sight = (o, d, max) => this.world.sight(o, d, max, false);
     this.first = new FirstPerson(this.player, this.rig, this.camera, {
       waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
       clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max)),
@@ -1660,6 +1660,7 @@ export class Game {
     const atDice = this.sail.ship.dice.close;
     if (atDice > 0.01) this.rig.boom = 1 - atDice * Math.max(0, 1 - 1.25 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
+    if (this.play.fair.bumpers.busy) this.rig.boom = Math.min(1, 2.45 / Math.max(0.05, Math.sin(this.rig.pitch)) / this.rig.dist);      // under the roof of the hall
     if (this.play.maze.tea.close) this.rig.boom = 2.5 / this.rig.dist;
     if (this.play.door.close) this.rig.boom = 1.5 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);

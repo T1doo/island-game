@@ -45,6 +45,8 @@ export class Baths {
   private t = 0;
   private route: Stand[] = [];
   private then: () => void = () => {};
+  /** on the way out of the shower: the keys that ended it do not stop the steps out */
+  private leaving = false;
   /** where the player stood before getting in */
   private from = new THREE.Vector3();
 
@@ -52,7 +54,7 @@ export class Baths {
   private shower: Fitting | null = null;
   private showerAt = new THREE.Group();
   private rain = rain(); private splash = rings(46); private fog = steam(22); private haze = { value: 0 };
-  private panes = [mist(this.haze), mist(this.haze)];
+  private pane = mist(this.haze);
   private flow = 0; private flowTo = 0; private warm = 0; private under = 0; private drips = 0;
 
   // ---- the tub
@@ -76,7 +78,7 @@ export class Baths {
     host.villas.dressers.push(async (v) => { this.fittings.push(...fittingsOf(v)); });
     host.villas.elsewhere.add('泡个澡');
     for (const g of [this.showerAt, this.tubAt, this.basinAt, this.wcAt]) { g.matrixAutoUpdate = false; this.group.add(g); }
-    this.showerAt.add(this.rain.mesh, this.splash.mesh, this.fog.mesh, ...this.panes);
+    this.showerAt.add(this.rain.mesh, this.splash.mesh, this.fog.mesh, this.pane);
     this.tubAt.add(this.water.mesh, this.spout.mesh, this.vapour.mesh, this.soap.mesh, this.duck);
     this.basinAt.add(this.tap.mesh, this.drops.mesh);
     this.wcAt.add(this.bowl.mesh);
@@ -136,7 +138,7 @@ export class Baths {
 
   // ------------------------------------------------------------------ beginnings and ends
 
-  private begin(f: Fitting, step: Step): void { this.on = f; this.step = step; this.t = 0; }
+  private begin(f: Fitting, step: Step): void { this.on = f; this.step = step; this.t = 0; this.leaving = false; }
 
   /** Walks the player through these places (in the item's frame), then goes on. */
   private go(f: Fitting, way: [number, number, number][], face: number, then: () => void): void {
@@ -178,7 +180,7 @@ export class Baths {
     const s = f.side, w = f.w / 2, d = f.d / 2, y = FORM.shower.tray, way: [number, number, number][] = [];
     if (Math.abs(x) > w || Math.abs(z) > d) {
       if (z > d - 0.05 && x * s < w + 0.25) way.push([s * (w + 0.36), 0, d + 0.24]);        // round the end of the glass, not through it
-      way.push([s * (w + 0.3), 0, d - 0.25], [s * (w - 0.3), y, d - 0.25]);
+      way.push([s * (w + 0.3), 0, d - 0.45], [s * (w - 0.3), y, d - 0.45]);
     }
     way.push([0, y, -d + FORM.shower.out]);
     if (this.shower !== f) { this.shower = f; this.haze.value = this.warm = 0; this.flow = this.flowTo = 0; this.placeShower(f); }
@@ -288,7 +290,7 @@ export class Baths {
     if (this.on) {
       this.t += dt;
       if (p.state !== 'pose') { this.flowTo = 0; p.touch.stop(); this.on = null; }          // carried off by something else
-      else if (this.t > 0.35 && input && (input.stickX || input.stickY || input.hit('Space') || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.down(k)))) this.up();
+      else if (this.t > 0.35 && !this.leaving && input && (input.stickX || input.stickY || input.hit('Space') || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => input.down(k)))) this.up();
     }
     this.walk.update(dt);
     if (this.on) this.act(dt, p);
@@ -306,11 +308,16 @@ export class Baths {
     if (this.step === 'soak') { this.leave(this.from); this.sound.slosh(p.pos.x, p.pos.y + 0.4, p.pos.z, true); this.dry(); }
     else if (this.step === 'sit') { this.used = this.flushing < 0 ? f : null; this.leave(f.out(0, 0, FORM.wc.front + 0.3)); }
     else {
-      const wet = this.step === 'wash' || this.step === 'off';
       if (this.flowTo > 0) { this.flowTo = 0; f.out(FORM.shower.knob, FORM.shower.bar, -f.d / 2 + 0.05, V); this.sound.tap(V.x, V.y, V.z, true); }
-      this.leave();
-      if (wet) this.dry();
+      if (this.step === 'wash' || this.step === 'off') this.stepOut(f); else this.leave();
     }
+  }
+
+  /** Out of the shower by the open side, into the room: nobody is left behind the glass. */
+  private stepOut(f: Fitting): void {
+    const s = f.side, w = f.w / 2, z = f.d / 2 - 0.45;
+    this.go(f, [[s * (w - 0.3), FORM.shower.tray, z], [s * (w + 0.35), 0, z]], f.yaw + s * Math.PI / 2, () => { this.leave(); this.dry(); });
+    this.leaving = true;
   }
 
   /** Shaking off the water, as after a swim; it ends as soon as the player goes on. */
@@ -332,7 +339,7 @@ export class Baths {
         if (Math.abs(turn(back - p.yaw)) < 0.2) { p.yaw = back; this.t = 5; this.knob(f, -1); }
       } else {
         if (this.t > 5.5 && this.flowTo) { this.flowTo = 0; f.out(FORM.shower.knob, FORM.shower.bar, -f.d / 2, V); this.sound.tap(V.x, V.y, V.z, true); }
-        if (this.t > 6) { this.leave(); this.dry(); }
+        if (this.t > 6) this.stepOut(f);
       }
     } else if (this.step === 'hands' && this.t > HANDS) this.leave();
   }
@@ -352,9 +359,7 @@ export class Baths {
     this.rain.head.value.set(0, s.head, z, s.spread); this.rain.box.value.set(w / 2 - 0.025, d / 2 - 0.025);
     this.splash.place.value.set(0, s.tray + 0.002, z, 0.36);
     this.fog.mesh.position.set(0, 0.15, z + 0.05); this.fog.span.value.set(w * 0.34, d * 0.3, 2.0, 0.44);
-    const [front, beside] = this.panes, mid = (s.tray + s.glass) / 2, high = s.glass - s.tray - 0.02;
-    front.position.set(0, mid, d / 2 - 0.0165); front.scale.set(w - 0.03, high, 1);
-    beside.position.set(f.side * (w / 2 - 0.0165), mid, -s.gap / 2); beside.rotation.y = Math.PI / 2; beside.scale.set(d - s.gap - 0.02, high, 1);
+    this.pane.position.set(0, (s.tray + s.glass) / 2, d / 2 - 0.0165); this.pane.scale.set(w - 0.03, s.glass - s.tray - 0.02, 1);
   }
 
   private updateShower(dt: number, p: Player): void {
@@ -367,7 +372,7 @@ export class Baths {
     else if (this.drips > 0) { const was = this.drips; this.drips -= dt; if (Math.floor(was * 1.9) !== Math.floor(this.drips * 1.9)) { f.out(0, 0.05, 0, V); this.sound.drip(V.x, V.y, V.z); } }
     this.rain.amount.value = Math.max(this.flow, this.drips > 0 && this.flow < 0.02 ? 0.008 : 0); this.splash.amount.value = Math.max(this.flow, this.drips > 0 ? 0.05 : 0); this.fog.amount.value = this.warm;
     this.rain.mesh.visible = this.splash.mesh.visible = this.flow > 0.01 || this.drips > 0;
-    this.fog.mesh.visible = this.warm > 0.01; for (const m of this.panes) m.visible = this.haze.value > 0.01;
+    this.fog.mesh.visible = this.warm > 0.01; this.pane.visible = this.haze.value > 0.01;
     const l = f.own(p.pos, V);
     this.rain.body.value.set(l.x, l.z, l.y + p.character.height * 1.01, Math.hypot(l.x, l.z + f.d / 2 - FORM.shower.out) < 0.4 && Math.abs(l.y) < 0.6 ? 0.2 : 0);
     f.out(0, 0.9, 0, V); this.sound.run('shower', this.flow, V.x, V.y, V.z);
