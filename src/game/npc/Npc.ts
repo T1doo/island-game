@@ -187,7 +187,7 @@ export class Npc {
   /** They cannot get to where they want to go. */
   get lost(): boolean { return (this.mode === 'walk' || this.mode === 'leave') && !!this.route?.failed; }
   /** Does another part of the game have a claim on them just now? */
-  get taken(): boolean { return !!this.guest || !!this.led || this.staged; }
+  get taken(): boolean { return !!this.guest || !!this.led || this.staged || this.door; }
   /** They have taken the place they were asked to. */
   get settled(): boolean { return this.mode === 'stay' && !this.asked && !!this.guest; }
 

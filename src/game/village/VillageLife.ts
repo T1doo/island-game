@@ -401,7 +401,7 @@ export class VillageLife implements Toy {
   private inRoom(pl: Player, h: House): boolean { const l = this.v!.local(pl.pos, P); return this.v!.zoneAt(l) === HOUSES.indexOf(h) && this.v!.indoors(l); }
   private absent(h: House): string {
     const p = this.host.people(), who = HOMES[h.id].who.map((id) => p?.byId(id)).filter((n): n is Npc => !!n);
-    const say = who.map((n) => { const at = n.placeNow; return `${n.persona.name}${OUT.find(([k]) => at.startsWith(k))![1]}`; });
+    const say = who.map((n) => { const at = n.placeNow; return `${n.persona.name}${n.welcome ? '到你家做客去了' : OUT.find(([k]) => at.startsWith(k))![1]}`; });
     return `没人应门。${say.join('，')}`;
   }
 
