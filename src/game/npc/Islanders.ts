@@ -28,6 +28,9 @@ import { HAVENS, OWN, REACH } from './shelter';
 import type { Spot, Spots } from './Spots';
 import { Voices } from './Voices';
 import { SKY_LINES, type Occasion } from './weatherLines';
+import { WEEK_LINES, WEEK_TALK, weekDay, weekParts } from './weekDays';
+import type { DayKind } from '../days/almanac';
+import { SEVEN } from '../../world/SevenDays';
 
 /** seconds left for the wave after somebody has looked back into the telescope */
 const WAVE = 3.2;
@@ -36,6 +39,8 @@ export interface IslandersHost {
   campfire: Campfire;
   /** one of the New Year's nights: they come to the beach (newYear.ts) */
   newYear: boolean;
+  /** which of the seven days it is on 七日滩, on the day with this number */
+  week: (day: number) => DayKind;
   /** ring the bell somebody stands at (see Instruments.ringBy) */
   ring: (at: THREE.Vector3, who: Npc['character'], holds: () => boolean) => void;
   /** keep things from visit to visit? */
@@ -512,6 +517,8 @@ export class Islanders {
     const h = this.host.hour(), wish = this.host.newYear ? WISHES[n.def.id] : undefined, night = this.tonight?.who.has(n.def.id) && Math.random() < 0.7 ? TONIGHT[n.def.id] : undefined;
     if (wish && (h < TO || h >= FROM)) return strip(h < TO ? wish.after : wish.before);
     if (night && h > GATHER + 0.3 && h < HOME + 0.3 && !this.host.weather.pouring) return strip(h < 21 ? night.before : h > 21.7 ? night.after : HOORAY);
+    const here = this.atSeven(n) && Math.random() < 0.75 ? WEEK_LINES[this.today][n.def.id] : undefined;
+    if (here && !this.host.weather.pouring) return strip(here);
     const dear = fondly(n.def.id, 0.5);
     if (dear) return strip(dear);
     const g = n.persona.greet, now = h < 5 ? g.night : h < 10.5 ? g.morning : h < 14.5 ? g.noon : h < 17 ? undefined : h < 21 ? g.evening : g.night;
@@ -523,7 +530,8 @@ export class Islanders {
     if (Math.random() > 0.45) return false;
     const h = this.host.hour(), free = (n: Npc | undefined): n is Npc => !!n && n.about && !n.talking && !n.asleep && !n.cue && n.mode === 'stay' && this.toPlayer(n) < 16;
     let best: { what: Exchange; people: Npc[] } | null = null, rest = 240;
-    for (const what of this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER.filter((c) => !c.who.some((id) => WISHES[id]))] : this.tonight?.on && h > 20 && h < HOME + 0.1 ? [...NIGHTLY.filter((x) => x.who.every((id) => this.tonight!.who.has(id))), ...CHATTER] : CHATTER) {
+    const seven = WEEK_TALK[this.today].filter((x) => x.who.every((id) => { const n = this.byId(id); return !!n && this.atSeven(n); }));
+    for (const what of seven.length && Math.random() < 0.7 ? seven : this.host.newYear && (h >= FROM || h < TO) ? [...FESTIVE, ...CHATTER.filter((c) => !c.who.some((id) => WISHES[id]))] : this.tonight?.on && h > 20 && h < HOME + 0.1 ? [...NIGHTLY.filter((x) => x.who.every((id) => this.tonight!.who.has(id))), ...CHATTER] : CHATTER) {
       if (!fits(what, h) || !holds(what.when)) continue;
       const people = what.who.map((id) => this.byId(id));
       if (!people.every(free)) continue;
@@ -566,13 +574,25 @@ export class Islanders {
   get day(): number { return this.host.weather.day; }
   get raining(): boolean { return this.host.weather.rain > 0.1; }
   private planned = ''; private was = -1;
+  /** what is on at 七日滩 today, and who does what there */
+  private today: DayKind = 'fair'; private parts: ReturnType<typeof weekParts> = new Map();
+  /** Are they there, at their part in it? */
+  private atSeven(n: Npc): boolean { return this.parts.has(n.def.id) && n.mode === 'stay' && Math.hypot(n.pos.x - SEVEN.x, n.pos.z - SEVEN.z) < 28; }
   /** Settles for every new day who goes to the beach in the evening. */
   private evening(hour: number): void {
-    const w = this.host.weather, key = `${w.day} ${w.mode}`;
-    if (key !== this.planned && !this.host.newYear) {
+    const w = this.host.weather, kind = this.host.week(w.day), key = `${w.day} ${w.mode} ${kind}`;
+    if (key !== this.planned && this.host.newYear) {
+      // the days between go on as usual; what would begin at dusk gives way to the New Year's nights
+      this.planned = key; this.today = kind;
+      this.parts = new Map([...weekParts(kind, { on: false, lead: '', who: new Set() })].filter(([, p]) => p.from! < 18).map(([id, p]) => [id, { ...p, to: Math.min(p.to!, FROM - 0.6) }]));
+      const rank = [...this.parts.keys()];
+      for (const n of this.all) { const day = weekDay(n.def.day, this.parts.get(n.def.id), rank.indexOf(n.def.id)); n.plan(festiveDay(n.def.id, day) ?? day); }
+    } else if (key !== this.planned) {
       this.planned = key;
       const night = this.tonight = nightOf(w.day, w.mode === 'auto' && w.plan.spells.some((s) => (s.kind === 'storm' || s.kind === 'shower') && s.at > GATHER && s.at < HOME));
-      for (const n of this.all) n.plan(bayDay(n.def.id, n.def.day, night));
+      this.today = kind; this.parts = weekParts(kind, night);
+      const rank = [...this.parts.keys()];
+      for (const n of this.all) n.plan(weekDay(bayDay(n.def.id, n.def.day, night), this.parts.get(n.def.id), rank.indexOf(n.def.id)));
     }
     // the hour was set by hand: everybody is where they would be by then
     const jump = Math.abs(hour - this.was);

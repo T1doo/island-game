@@ -108,6 +108,11 @@ export const ACTS = {
   serve: { listen: 'n_serve', talk: ['n_serve'], keep: ['tray'], steps: [{ a: 'n_serve', t: 20, hold: ['tray'] }] },
   /** under a roof while it rains */
   shelter: { ...STAND, steps: [{ a: 'n_dust', t: 2.3 }, { a: 'n_lookUp', t: 8.6 }, { a: 'n_behind', t: 9 }, { a: 'n_listen', t: 7 }, { a: 'n_akimbo', t: 6 }, { a: 'n_lookUp', t: 5 }] },
+  /** 七日滩 (weekDays.ts): behind the cloth of the shadow theatre, at its drum, at the long table, among the paper lanterns */
+  puppet: { ...STAND, steps: [{ a: 'n_arrange', t: 12.3 }, { a: 'n_groove', t: 7.68 }, { a: 'n_arrange', t: 8.2 }] },
+  drum: { listen: 'idle', talk: ['n_talkA'], steps: [{ a: 'drumming', t: 14 }, { a: 'n_listen', t: 4 }] },
+  feast: { sit: true, listen: 'chairTable', talk: ['n_sitTalk'], steps: [{ a: 'chairEat', t: 2.3, hold: ['chopsticks'] }, { a: 'chairTable', t: 2.5 }, { a: 'chairEat', t: 2.3, hold: ['chopsticks'] }, { a: 'n_sitTalk', t: 4.8 }, { a: 'chairTable', t: 3.4 }, { a: 'chairSip', t: 2.9, hold: ['feastCup'] }, { a: 'chairTable', t: 4.2 }] },
+  lanternDesk: { ...STAND, steps: [{ a: 'n_arrange', t: 8.2 }, { a: 'n_listen', t: 8 }, { a: 'n_lookUp', t: 8.6 }] },
   inside: { inside: true, steps: [{ a: 'idle', t: 60 }] },
 } satisfies Record<string, Act>;
 export type ActId = keyof typeof ACTS;
