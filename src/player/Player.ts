@@ -635,7 +635,7 @@ export class Player {
       p.set(lx + (o.x - lx) * into, ly + (o.y - ly) * up, lz + (o.z - lz) * into);
       const face = Math.atan2(-Math.cos(this.treeAng), -Math.sin(this.treeAng));      // towards the rungs, both ways
       this.yaw += Math.atan2(Math.sin(face - this.yaw), Math.cos(face - this.yaw)) * (1 - Math.exp(-dt * 14));
-      this.anim = o.t < 0.4 ? 'climb' : 'walk'; animSpeed = o.t < 0.4 ? o.dir : 2 * o.dir;
+      this.anim = o.t < 0.4 ? (t.rungs ? 'ladder' : 'climb') : 'walk'; animSpeed = o.t < 0.4 ? o.dir : 2 * o.dir;
       this.speed = 0;
       if (o.dir > 0 && o.t >= 1) { this.over = null; this.state = 'ground'; this.tree = null; this.vel.set(0, 0, 0); }
       else if (o.dir < 0 && o.t <= 0) this.over = null;
@@ -658,7 +658,7 @@ export class Player {
       const off = r + (t.fixed === undefined ? 0.2 : LADDER);
       p.set(cx + Math.cos(this.treeAng) * off, t.baseY + this.treeH, cz + Math.sin(this.treeAng) * off);
       this.yaw = Math.atan2(cx - p.x, cz - p.z);
-      this.anim = this.gestureTime > 0 ? this.gestureAnim : 'climb';
+      this.anim = this.gestureTime > 0 ? this.gestureAnim : t.rungs ? 'ladder' : 'climb';
       animSpeed = this.treeH > 0.11 && this.treeH < this.highest(t) - 0.01 ? iz * (lunging ? 2.4 : 1) : 0;
       this.speed = 0;
       if (letGo) {           // let go: drop straight down, still facing the trunk, starting clear of the bark
