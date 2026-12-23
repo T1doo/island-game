@@ -51,6 +51,9 @@ export class Campfire {
   }
 
   // ---------------------------------------------------------------- what the player can do here
+  /** What leans beside the fire (the guitar): offered before a seat to whoever stands right in front of it. */
+  beside: ((player: Player) => Offer | null) | null = null;
+
   offer(player: Player, time: number): Offer | null {
     const p = player.pos, f = this.at, d = Math.hypot(p.x - f.x, p.z - f.z);
     if (d > 4.6 || Math.abs(p.y - f.y) > 2) return null;
@@ -59,6 +62,8 @@ export class Campfire {
       if (!this.lit) return { text: '生火', hint: '火堆还没点着', act: () => { player.startPose('kneel', { yaw: face, duration: 1.9 }); this.igniteAt = time + 1.1; } };
       return { text: '把火熄灭', act: () => { player.startPose('kneel', { yaw: face, duration: 1.2 }); this.set(false); } };
     }
+    const beside = this.beside?.(player);
+    if (beside) return beside;
     for (const s of this.seats) {
       if (Math.hypot(p.x - s.x, p.z - s.z) < 1.25 && !this.taken(s.x, s.z)) {
         return { text: '坐到木头上', act: () => player.sitOn(s.x, s.z, s.y, Math.atan2(f.x - s.x, f.z - s.z)) };

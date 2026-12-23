@@ -844,6 +844,7 @@ export class Game {
       this.play.sundries.onSkewer = () => { this.snacks.eat('skewer'); };
       this.play.sundries.onFruit = (what, n) => { this.interact.bag[what] += n; };
       this.interact.providers.push((pl, time) => this.play.offer(pl, time));
+      this.campfire.beside = (pl) => { const m = this.play.music.near(pl); return m && m.d < 0.95 ? m.offer : null; };
       const drums = this.play.instruments;
       this.interact.deep.push((pl) => drums.offerDrums(pl, true));
       this.scene.add(drums.below); this.cave.keep.add(drums.below);
