@@ -26,7 +26,7 @@ export const glowLevel = { value: 1 };
  *   canvas, cloth      double-sided cloth that moves in the wind (cloth takes the tint)
  *   net, net-sq        a sheet drawn as a mesh of cords, uv counts the cells (diamond or square)
  *   glow               unlit lamp or flame
- *   art                a picture from textures/art.webp (tools/textures/make_trade_art.py)
+ *   art                a picture from textures/art.webp (tools/textures/make_trade_art.py); -post: from post.webp (make_traveller_art.py)
  *   leaf-bloom         the same, cut out of the flowering twigs of blossom.webp
  *   rock-lime          pale fluted limestone
  *   rock-live          the living rock of the mountain, bedded in the ground it stands on (tools/blender/stonework.py); -trod: stepped on, with little moss; -ash: grey and even, for what was hewn; -basalt: columns of dark lava (BasaltCoast.ts)
@@ -62,7 +62,7 @@ export function dressMaterial(part: PropPart, tex: Record<string, THREE.Texture>
     return { mat: mistOnly(mat, 'glow', 0.12), depth: null, shadow: false, tinted: false };
   }
   if (kind === 'art') {
-    const o: FoliageOpts = { kind: 'tex-solid', windAmp: 0, cutaway: true, tint: 0xffffff, src: new THREE.MeshStandardMaterial({ map: tex.art }) };
+    const o: FoliageOpts = { kind: 'tex-solid', windAmp: 0, cutaway: true, tint: 0xffffff, src: new THREE.MeshStandardMaterial({ map: key === 'art-post' ? tex.post : tex.art }) };
     const mat = makePropMaterial(o) as THREE.MeshStandardMaterial;
     mat.roughness = 0.42;
     return { mat, depth: makeDepthMaterial(o), shadow: true, tinted: false };

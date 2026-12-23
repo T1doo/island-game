@@ -42,8 +42,8 @@ const SCAN_PACKS = ['flora', 'props2', 'items'];
 /** Models built by the Blender scripts: props.glb (build_all.py) and scenery.glb (build_scenery.py). */
 // later packs override assets of the same name in earlier ones (plants.glb: remodelled palms, banana plant and camp;
 // trees.glb: the jungle's trees and bushes; stones.glb: every natural and carved stone, build_stones.py;
-// woodwork.glb: the timber things of the forests; springs.glb: the hot spring terraces, build_springs.py; spa.glb: the hut and the egg stall beside them, build_spa.py; rail.glb: the stations of the little railway; cable.glb: the cable car, build_cable.py; mangrove.glb: everything of 红树湾, build_mangrove.py; turtles.glb: what stands on 海龟沙滩, build_turtles.py; garden.glb: what stands and grows in 半亩园, build_garden.py; pastimes.glb: the stands of the bicycles and of the sticks for writing in the sand, build_pastimes.py; canopy.glb: the canopy walk, build_canopy.py)
-const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor', 'summit', 'newyear', 'woodwork', 'stones', 'springs', 'turtles', 'spa', 'strand', 'teahouse', 'tea', 'rail', 'cable', 'mangrove', 'garden', 'pastimes', 'canopy'];
+// woodwork.glb: the timber things of the forests; springs.glb: the hot spring terraces, build_springs.py; spa.glb: the hut and the egg stall beside them, build_spa.py; rail.glb: the stations of the little railway; cable.glb: the cable car, build_cable.py; traveller.glb: a suitcase, build_traveller.py; mangrove.glb: everything of 红树湾, build_mangrove.py; turtles.glb: what stands on 海龟沙滩, build_turtles.py; garden.glb: what stands and grows in 半亩园, build_garden.py; pastimes.glb: the stands of the bicycles and of the sticks for writing in the sand, build_pastimes.py; canopy.glb: the canopy walk, build_canopy.py)
+const MODEL_PACKS = ['props', 'plants', 'trees', 'scenery', 'play', 'surf', 'shore', 'build', 'sail', 'npc', 'forest', 'bay', 'trail', 'harbor', 'summit', 'newyear', 'woodwork', 'stones', 'springs', 'turtles', 'spa', 'strand', 'teahouse', 'tea', 'rail', 'cable', 'mangrove', 'garden', 'pastimes', 'canopy', 'traveller'];
 
 export interface GameAssets {
   meta: WorldMeta;
@@ -190,7 +190,7 @@ export async function loadAssets(onProgress: (f: number, label: string) => void)
 
   const texNames: [string, boolean][] = [
     ['rock', true], ['rock_n', false],
-    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true], ['blossom.webp', true], ['art.webp', true],
+    ['water_n', false], ['foam', false], ['noise', false], ['caustics', false], ['leaves2.webp', true], ['blossom.webp', true], ['art.webp', true], ['post.webp', true],
     ['bark_jungle_c.webp', true], ['bark_jungle_n.webp', false], ['bark_palm_c.webp', true], ['bark_palm_n.webp', false],
     ['thatch_c.webp', true], ['thatch_n.webp', false], ['bamboo_c.webp', true], ['bamboo_n.webp', false], ['planks_c.webp', true], ['planks_n.webp', false],
     ['wood_c.webp', true], ['wood_n.webp', false], ['plaster_c.webp', true], ['plaster_n.webp', false], ['stone_c.webp', true], ['stone_n.webp', false], ['carved_c.webp', true], ['carved_n.webp', false], ['boards_c.webp', true], ['boards_n.webp', false], ['isles_c.webp', true], ['isles_n.webp', false], ['gravel_c.webp', true], ['gravel_n.webp', false],
