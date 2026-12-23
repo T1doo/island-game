@@ -152,7 +152,7 @@ def upstairs(R):
     for (x, z) in ((-2.6, -10.6), (-0.6, -12.6)):
         P('downlight_soft', x, F2 - 0.31, z)
     # bath
-    P('shower_sw', 2.2, y + 0.012, zb + 0.56, 0)
+    P('shower_sw', 2.25, y + 0.012, zb + 0.555, -90)         # against the right wall, open towards the door
     P('toilet', 1.12, y + 0.012, zb + 0.34, 0)
     P('vanity_oak', 0.78 + 0.25, y + 0.012, -12.75, 90)
     P('mirror', 0.78, y + 1.5, -12.75, 90)

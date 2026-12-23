@@ -624,7 +624,7 @@ export class Game {
     this.villas = new Villas(this.world, { waterNormal: assets.tex.water_n, caustics: assets.tex.caustics }, this.renderer);
     this.scene.add(this.villas.group);
     this.rig.clip = (o, d, max) => (this.cave.under.active ? max : this.cable.clip(o, d, this.train.clip(o, d, this.sail.clip(o, d, this.build.clipCamera(o, d, this.isles.house.clip(o, d, this.villas.clipCamera(o, d, max)))))));
-    this.rig.sight = (o, d, max) => this.world.sight(o, d, max);
+    this.rig.sight = (o, d, max) => this.world.sight(o, d, max, false);
     this.first = new FirstPerson(this.player, this.rig, this.camera, {
       waterAt: (x, z, t, y) => this.world.waterAt(x, z, t, y), climbAt: (x, z) => this.world.climbAt(x, z),
       clip: (o, d, max) => Math.min(this.world.sight(o, d, max), this.cave.under.active ? this.cave.under.free(o, d, max) : this.rig.clip!(o, d, max)),

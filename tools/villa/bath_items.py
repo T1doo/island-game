@@ -204,7 +204,7 @@ def shelf(k, bx, W):
 
 @item('shower', w=1.5, d=1.1)
 def shower(k, w=1.5, d=1.1, door='E'):
-    """Walk-in shower in a corner: tray with a slot drain, glass screens in brass, rain head, thermostat with a hand shower on a rail (back wall at -z)."""
+    """Walk-in shower in a corner: tray with a slot drain, a glass screen in brass along the front, the whole side open (a body is 0.6 m wide: with a second screen there nobody could walk out), rain head, thermostat with a hand shower on a rail (back wall at -z)."""
     k.box(-w / 2, 0, -d / 2, w / 2, 0.03, d / 2, 'terrazzo', r=0.004)
     k.box(-0.4, 0.0295, -d / 2 + 0.05, 0.4, 0.0315, -d / 2 + 0.115, BRASS, r=0.0008, seg=1)                                # slot drain along the wall
     for i in range(19):
@@ -212,14 +212,12 @@ def shower(k, w=1.5, d=1.1, door='E'):
     sx = 1 if door == 'W' else -1
     xs = sx * (w / 2 - 0.006)
     k.box(-w / 2, 0.036, d / 2 - 0.012, w / 2, 2.15, d / 2 - 0.002, 'glass', flat=True)
-    k.box(xs - 0.005, 0.036, -d / 2, xs + 0.005, 2.15, d / 2 - 0.5, 'glass', flat=True)
     for y in (0.03, 2.146):                                                                                            # rails below and above the glass
         k.box(-w / 2, y, d / 2 - 0.017, w / 2, y + 0.014, d / 2 + 0.003, BRASS, r=0.002, seg=1)
-        k.box(xs - 0.01, y, -d / 2, xs + 0.01, y + 0.014, d / 2 - 0.5, BRASS, r=0.002, seg=1)
     for x in (-w / 2, w / 2 - 0.014):
         k.box(x, 0.03, d / 2 - 0.017, x + 0.014, 2.16, d / 2 + 0.003, BRASS, r=0.002, seg=1)
-    k.box(xs - 0.01, 0.03, d / 2 - 0.512, xs + 0.01, 2.16, d / 2 - 0.498, BRASS, r=0.002, seg=1)
-    k.tube([(xs, 2.153, d / 2 - 0.505), (xs, 2.153, d / 2 - 0.01)], 0.007, BRASS, seg=8)                                  # stay over the way in
+    k.tube([(xs, 2.153, -d / 2), (xs, 2.153, d / 2 - 0.01)], 0.007, BRASS, seg=8)                                         # stay over the way in
+    k.cyl(xs, 2.153, -d / 2, 0.02, 0.008, BRASS, seg=16, axis='z')
     W = -d / 2
     # rain head on an arm out of the wall
     k.cyl(0, 2.235, W, 0.03, 0.009, BRASS, seg=20, axis='z')
@@ -256,8 +254,7 @@ def shower(k, w=1.5, d=1.1, door='E'):
     bx = -w / 2 + (0.12 if w > 1.3 else 0.04)
     with k.push(0, 0 if w > 1.3 else -0.17, 0):                            # in a narrow one it hangs below the taps
         shelf(k, bx, W)
-    k.col(-w / 2, 0, d / 2 - 0.15, w / 2, 2.1, d / 2 + 0.15)
-    k.col(sx * w / 2 - 0.15, 0, -d / 2, sx * w / 2 + 0.15, 2.1, d / 2 - 0.5)
+    k.col(-w / 2, 0, d / 2 - 0.09, w / 2, 2.1, d / 2 + 0.11, clear=True)
 
 
 variant('shower_w', 'shower', door='W')
