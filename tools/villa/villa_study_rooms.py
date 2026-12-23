@@ -89,7 +89,7 @@ def garden(R):
     cx, cz, q = PAV
     y = C + 0.3
     P('guqin', cx, y, cz + 0.32, 180)
-    P('qin_stool', cx, y, cz - 0.42, 0)
+    P('qin_stool', cx, y, cz - 0.11, 0)                                     # its edge 0.28 from the middle of the strings: that is where hands reach them
     P('incense_table', cx + 0.95, y, cz + 0.8, -90)
     P('palace_lantern_s', cx, y + 2.6, cz)
     w = C + 0.02 - 0.17
