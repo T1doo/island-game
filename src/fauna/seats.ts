@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 
 /** Something the player rides that has room for two more. */
-export interface Carrier { kind: keyof typeof SEATS; object: THREE.Object3D }
+export interface Carrier { kind: keyof typeof SEATS; object: THREE.Object3D; /** the other cabin of the cable car */ other?: THREE.Object3D }
 
 /** Where the dog and the cat sit in it: x, y, z and turn in the space of the vehicle (+X left, +Z ahead). */
 export const SEATS = {

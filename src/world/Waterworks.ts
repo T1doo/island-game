@@ -239,7 +239,9 @@ export class Waterworks {
     }), 14, new THREE.Vector4(small.land.x, small.land.z, 1.3, 5.5));
 
     // ---- running water
-    this.sheet(this.course(world.meta.river, 0.9, 1.2, 0.05, { from: 2.2, to: 5 }, 216), 10, this.material(1, { sea: 278 }), 8, rockFoam(world.river));
+    const rows = this.course(world.meta.river, 0.9, 1.2, 0.05, { from: 2.2, to: 5 }, 216);
+    world.brook = rows.flatMap((r) => [r.x, r.y, r.z]);
+    this.sheet(rows, 10, this.material(1, { sea: 278 }), 8, rockFoam(world.river));
     this.sheet(this.over(this.course(world.meta.upper, 0.4, 0.7, 0.06, { from: 0, to: 0 }), big.rows), 10, this.material(1));
     this.sheet(this.over(this.course(brook, 0.4, 0.45, 0, { from: 0, to: 0 }), small.rows), 10, this.material(1));
     this.sheet(this.course(springBrook(), 0.6, 0.35, 0, { from: 1.6, to: 5 }), 6, this.material(1));      // out of the hot springs to the sea
