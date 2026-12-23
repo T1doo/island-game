@@ -12,6 +12,7 @@ import { Ruins } from './Ruins';
 import { Vents } from './Vents';
 import { BowRiders, type BowHost } from './BowRiders';
 import { Whale, type WhaleHost } from './Whale';
+import { OldFriend, type FriendHost } from './OldFriend';
 import { sharedLayers } from './stone';
 import { sharedCaustics } from './material';
 import { SeaFauna } from './SeaFauna';
@@ -34,6 +35,8 @@ export class Sea {
   whale: Whale | null = null;
   /** company for a fast boat */
   pod: BowRiders | null = null;
+  /** somebody who remembers the player */
+  friend: OldFriend | null = null;
   private crumbs = new Crumbs();
   /** the fruit in the bag; bananas feed fish */
   bag: { banana: number } = { banana: 0 };
@@ -56,6 +59,9 @@ export class Sea {
   lookOut(host: WhaleHost): void { this.whale = new Whale(this.world, this.assets.tex.foam, host); this.group.add(this.whale.group); }
   /** Once there are boats. */
   company(host: BowHost): void { this.pod = new BowRiders(this.world, this.assets.tex.foam, host); this.group.add(this.pod.group); }
+
+  /** Once there is a place where turtles are nursed. */
+  remember(host: FriendHost): void { this.friend = new OldFriend(this.world, this.flora, this.dive, this.player, host); this.group.add(this.friend.mesh); }
 
   /** 0.4 … 1 from the graphics setting: how much is placed and how many animals are about. */
   setDetail(detail: number): void { this.flora.density = detail; this.fauna.density = detail; }
@@ -113,5 +119,6 @@ export class Sea {
     this.dive.update(dt, time, cam, player, underwater && G.uWet.value > 0.5);
     this.whale?.update(dt, time, cam);
     this.pod?.update(dt, time);
+    this.friend?.update(dt, time);
   }
 }

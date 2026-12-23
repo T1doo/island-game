@@ -1,0 +1,36 @@
+/* the board for playing guitar, ukulele, marimba and the rest by oneself (src/game/music/panel.ts); it sits in the frame of the piano's keys */
+.mu { width: min(720px, 94vw); }
+.mu-body { touch-action: none; }
+.mu[data-mode='chords'] .mu-notes, .mu[data-mode='notes'] .mu-chords, .mu[data-mode='chords'] .for-notes, .mu[data-mode='notes'] .for-chords { display: none; }
+.mu-tab { height: 30px; padding: 0 16px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.1); color: inherit; font: inherit; font-weight: 700; cursor: pointer; opacity: 0.75; }
+.mu[data-mode='chords'] .mu-tab.chords, .mu[data-mode='notes'] .mu-tab.notes { background: #f2cf8d; color: #3a2a14; opacity: 1; }
+.mu-notes { display: flex; flex-direction: column; gap: 7px; }
+.mu-row { display: flex; gap: 7px; }
+.mu-pad { position: relative; flex: 1; height: 50px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: linear-gradient(#5b4a3b, #43352a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 0 rgba(0, 0, 0, 0.35); cursor: pointer; user-select: none; }
+.mu-pad.r0 { background: linear-gradient(#8a6a3e, #6b4f2c); }
+.mu-pad.r2 { background: linear-gradient(#3f4a4c, #2d3638); }
+.mu-pad.off { visibility: hidden; }
+.mu-pad.on { background: linear-gradient(#ffe3a6, #f0c169); color: #3a2a14; }
+.mu-pad b { position: relative; font-size: 20px; line-height: 1; pointer-events: none; }
+.mu-pad b.up::before, .mu-pad b.down::after { content: ''; position: absolute; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.mu-pad b.up::before { top: -7px; }
+.mu-pad b.down::after { bottom: -7px; }
+.mu-pad i { position: absolute; left: 9px; bottom: 6px; font: 600 10.5px var(--font); opacity: 0.6; pointer-events: none; }
+.mu-pad kbd, .mu-card kbd { position: absolute; right: 8px; top: 5px; font: 700 11px var(--font); opacity: 0.6; pointer-events: none; }
+.mu-pad.hit, .mu-card.hit { animation: mu-hit 0.28s ease-out; }
+@keyframes mu-hit { 0% { box-shadow: 0 0 0 0 rgba(255, 224, 150, 0.85); } 100% { box-shadow: 0 0 0 12px rgba(255, 224, 150, 0); } }
+.mu-chords { display: flex; gap: 14px; height: 164px; }
+.mu-cards { flex: 1.15; display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.mu-card { position: relative; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: linear-gradient(#5b4a3b, #43352a); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 2px 0 rgba(0, 0, 0, 0.35); cursor: pointer; user-select: none; }
+.mu-card b { font-size: 21px; pointer-events: none; }
+.mu-card.on { background: linear-gradient(#ffe3a6, #f0c169); color: #3a2a14; }
+.mu-strings { flex: 1; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 50%, #1c120b 0 30%, #7a4c22 30.5% 33%, #d09a55 33.5%, #b97f3f); }
+.mu-line { position: relative; flex: 1; cursor: pointer; }
+.mu-line::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: var(--thick); transform: translateY(-50%); background: linear-gradient(#fff6df, #a68f66); box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45); }
+.mu-line.hit::before { animation: mu-swing 0.42s linear; }
+@keyframes mu-swing { 0%, 24%, 48%, 72% { transform: translateY(calc(-50% + 3px)); } 12%, 36%, 60%, 84% { transform: translateY(calc(-50% - 3px)); } 100% { transform: translateY(-50%); } }
+.mu-line kbd { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font: 700 11px var(--font); color: #2b1a0c; background: rgba(255, 246, 223, 0.75); border-radius: 5px; padding: 1px 5px; pointer-events: none; }
+.touch .mu kbd { display: none; }
+.touch .mu-pad { height: min(13.5vh, 56px); }
+.touch .mu-chords { height: min(42vh, 190px); }
+@media (max-height: 480px) { .mu-notes, .mu-row { gap: 5px; } }

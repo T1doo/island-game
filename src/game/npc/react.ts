@@ -25,5 +25,7 @@ export const REACTIONS: Record<string, Reaction> = {
   e_shrug: { clips: ['e_shrug'], ...HELLO, many: 1 }, e_facepalm: { clips: ['n_laugh'], ...HELLO, many: 2 }, e_stomp: { clips: ['n_think', 'e_shrug'], ...HELLO, many: 2 }, e_cry: { clips: ['n_think', 'n_heart'], ...HELLO, many: 2, says: 'worry' },
   e_cartwheel: { clips: ['e_clap', 'e_thumbs'], hold: 2.6, ...WATCH, says: 'bravo' }, e_backflip: { clips: ['e_clap', 'cheer'], hold: 2.8, ...WATCH, says: 'bravo' }, e_handstand: { clips: ['e_clap', 'e_thumbs'], hold: 2.6, ...WATCH, says: 'bravo' },
   e_pushup: { clips: ['e_thumbs'], ...HELLO, many: 2 }, e_jacks: { clips: ['e_jacks'], ...WATCH, many: 2, along: true }, n_taichi: { clips: ['n_taichi'], ...WATCH, many: 2, along: true },
+  // music on an instrument: they sway to it, and clap when the piece is over (src/game/music/Music.ts)
+  playing: { clips: ['n_groove'], hold: 7.6, ...WATCH, many: 4 }, played: { clips: ['e_clap', 'cheer', 'e_clap', 'n_heart'], hold: 3, ...WATCH, says: 'bravo' },
   dance: { clips: ['dance', 'e_clap', 'dance', 'n_groove'], ...WATCH, along: true },
 };
