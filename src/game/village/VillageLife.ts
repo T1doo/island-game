@@ -96,6 +96,8 @@ export class VillageLife implements Toy {
     this.heap = add('v_basket_full', this.line); this.heap.position.set(LINE.basket[0] - LINE.x, 0, LINE.basket[1] - LINE.z); this.heap.rotation.y = 20 * Math.PI / 180; this.heap.scale.setScalar(1.004); this.heap.visible = false;
     this.hang();
     this.can = v.piece(this.kit, 'v_can'); this.can.visible = false; this.can.rotation.order = 'YXZ';
+    // small things throw no shadow of their own: each would be drawn once more for it
+    for (const g of [this.drum, this.rope, this.bucket, this.full, this.axe, this.log, this.can, this.heap, ...this.halves.map((o) => o.g)]) g.traverse((o) => { o.castShadow = false; });
     v.add(this.well, this.block, this.line, this.can);
     // window boxes: the half metres that hang side by side are one
     for (const it of v.data!.items) {
@@ -439,7 +441,7 @@ export class VillageLife implements Toy {
     this.near = Math.hypot(pl.pos.x - VILLAGE.x, pl.pos.z - VILLAGE.z) < 45;
     this.lights(dt); this.burn(dt);
     const close = far < 60;
-    for (const g of [this.well, this.block, this.line]) g.visible = close;
+    for (const g of [this.well, this.block, this.line]) { g.getWorldPosition(P); const d = Math.hypot(P.x - cam.x, P.z - cam.z); g.visible = d < (g.visible ? 27 : 25); }
     if (this.call) this.callTick(dt);
     const want = (this.act || this.wind || this.chop) && !pl.character.headless ? 1 : 0;
     this.close = Math.abs(want - this.close) < 0.004 ? want : this.close + (want - this.close) * (1 - Math.exp(-dt * 3.5));
