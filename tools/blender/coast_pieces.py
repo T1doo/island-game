@@ -541,19 +541,16 @@ def boat_seat(emit):
         lap = 0.016 if k < S / 2 else 0.0
         band = k in (0, S - 1)
         c_out = (0.96, 0.95, 0.9) if band else WHITE
+        tgt, g = solid if band else paint, 20.0 + 10 * (k % 5)
+        wear = lambda p: 0.9 + 0.1 * fnoise(p * v3(3, 0.7, 3), 1.3, 2) - 0.5 * max(0, 0.14 - p[1] / H)
+        outside, inside = [], []
+        for t in ts:                                    # whole planks from the stern to the stem, so that the light runs along them
+            o = [P(t, k, 0.024 + lap), P(t, k + 1, 0.024 + 0.016 - lap)]
+            outside.append([tgt.add(p, UP, shade(c_out, wear(p) * (0.94 + 0.06 * (k % 2)))) for p in o])
+            inside.append([wood.add(P(t, k + j), UP, shade(TEAK, 0.8 + 0.12 * (k % 3) / 2), g=(g + 0.18 * j, H * t)) for j in (0, 1)])
         for i in range(N):
-            q = [P(ts[i], k, 0.024 + lap), P(ts[i], k + 1, 0.024 + 0.016 - lap), P(ts[i + 1], k + 1, 0.024 + 0.016 - lap), P(ts[i + 1], k, 0.024 + lap)]
-            mid = sum(q) / 4
-            n = norm(np.cross(q[1] - q[0], q[3] - q[0]))
-            out_ = float(np.dot(n, mid - v3(0, mid[1], 0.42))) > 0
-            wear = lambda p: 0.9 + 0.1 * fnoise(p * v3(3, 0.7, 3), 1.3, 2) - 0.5 * max(0, 0.14 - p[1] / H)
-            tgt = solid if band else paint
-            ids = [tgt.add(p, n if out_ else -n, shade(c_out, wear(p) * (0.94 + 0.06 * (k % 2)))) for p in q]
-            tgt.quad(*(ids if out_ else ids[::-1]))
-            g = 20.0 + 10 * (k % 5)
-            inn = [P(ts[i], k), P(ts[i], k + 1), P(ts[i + 1], k + 1), P(ts[i + 1], k)]
-            ids = [wood.add(p, -n if out_ else n, shade(TEAK, 0.8 + 0.12 * (k % 3) / 2), g=(g + (0 if j in (0, 3) else 0.18), p[1])) for j, p in enumerate(inn)]
-            wood.quad(*(ids[::-1] if out_ else ids))
+            tgt.quad(outside[i][0], outside[i][1], outside[i + 1][1], outside[i + 1][0])
+            wood.quad(inside[i][0], inside[i + 1][0], inside[i + 1][1], inside[i][1])
     for k, s in ((0, 1), (S, -1)):                      # the gunwales meet in the stem
         pts = [P(t, k, 0.012) for t in ts] + [v3(0, H + 0.02, 0.42)]
         tube(wood, pts, [0.036] * len(pts), 7, [shade(TEAK, 0.92)] * len(pts), [Z0] * len(pts))

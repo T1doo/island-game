@@ -91,7 +91,7 @@ const STAIR: [number, number, number][] = [[-514, -213.4, 12.55], [-518, -212.8,
 /** Even ways over the pavement from the foot of the stair to the two paths along the coast (coast/ground.ts), so that nobody has to jump: south and north. */
 const OVER: [number, number, number][][] = [
   [[-522, -237.5, 2.05], [-526.5, -234.5, 2.0], [-532, -229.5, 1.95], [-537.5, -223.5, 1.95], [-541.5, -217, 2.1]],
-  [[-522, -237.5, 2.05], [-521.5, -245, 2.1], [-521, -254, 2.1], [-521.8, -263, 2.0], [-524.5, -271, 1.8], [-528, -277.5, 1.55]],
+  [[-522, -237.5, 2.05], [-521.5, -245, 2.1], [-521, -254, 2.1], [-521.8, -263, 2.0], [-524.5, -271, 1.8], [-528, -277.5, 1.55], [-524.5, -280.6, 1.5], [-520.5, -283.8, 1.45]],
 ];
 /** The nearest point of them: how far away, and how high the way is there. */
 function stair(x: number, z: number): { off: number; y: number } {

@@ -35,6 +35,8 @@ export class Coast {
     const T = this.side, w = this.west.stations, n = this.north.stations;
     T.boulder(w, 10, 38, 'A', '落霞步道'); T.boulder(w, 120, 175, 'A', '听浪');
     T.boulder(n, 6, 40, 'A', '望帆步道'); T.boulder(n, 215, 246, 'A', '归帆');
+    // a lantern at either end of the ribs: at night the light runs along the bones
+    for (const a of [-5.9, 4.9]) { const q = local(WHALE, a, 1.62); T.lantern(q.x, WHALE.y - 0.06, q.z, WHALE.yaw); }
     this.benches(this.west); this.benches(this.north);
   }
 
