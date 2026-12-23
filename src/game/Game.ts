@@ -1660,6 +1660,7 @@ export class Game {
     const atDice = this.sail.ship.dice.close;
     if (atDice > 0.01) this.rig.boom = 1 - atDice * Math.max(0, 1 - 1.25 / this.rig.dist);
     if (this.play.archery.busy) this.rig.boom = 2.1 / this.rig.dist;
+    if (this.play.fair.bumpers.busy) this.rig.boom = Math.min(1, 2.45 / Math.max(0.05, Math.sin(this.rig.pitch)) / this.rig.dist);      // under the roof of the hall
     if (this.play.maze.tea.close) this.rig.boom = 2.5 / this.rig.dist;
     if (this.play.door.close) this.rig.boom = 1.5 / this.rig.dist;
     this.football.update(dt, this.time, this.player.frozen ? null : hands);

@@ -98,7 +98,7 @@ export class Bumpers implements Toy, Mover {
     // hands on the rim of the wheel, which turns
     for (const [side, e] of [['L', 1], ['R', -1]] as const) { const a = e * 1.25 + turn * 0.75, x = Math.sin(a) * 0.15, u = Math.cos(a) * 0.15; this.rider.hand(side, f, x, 0.74 + u * 0.55, 0.24 + u * 0.83, 1, [Math.cos(a), -Math.sin(a) * 0.55, -Math.sin(a) * 0.83], [e * -0.2, 0.4, 0.8]); }
     this.jolt = Math.max(0, this.jolt - dt * 2.5); pl.character.face({ smile: 0.9, blink: this.jolt > 0.6 ? 1 : 0 });
-    this.looked = input && (input.lookX || input.lookY) ? 1.6 : this.looked - dt;
+    this.looked = input && (input.lookX || input.lookY) ? 2.5 : this.looked - dt;
     if (this.looked <= 0 && live) this.ctx.face(pl.yaw);
   }
 
